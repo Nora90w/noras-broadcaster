@@ -8,6 +8,8 @@ Transmite a varias plataformas a la vez, graba, guarda clips y muestra tu chat, 
 
 [**Descargar para Windows 10 y 11**](https://github.com/Nora90w/noras-broadcaster/releases/latest)
 
+**Está en beta:** puede tener fallas. Si encuentras una, cuéntanos en el [grupo de Discord](https://discord.gg/59hVjh9RDf).
+
 **Por ahora está solo para Windows.** Linux y Mac vienen después, cuando estén probados.
 
 La app no tiene una firma de pago, así que Windows puede mostrar «Windows protegió su PC» la primera vez. Si la bajaste de esta página, elige «Más información» y «Ejecutar de todas formas».
