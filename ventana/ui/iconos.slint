@@ -1,0 +1,56 @@
+// Dibujos de 16×16. Salen de src/nucleo/Icono.svelte.
+export global I {
+    out property <string> mas: "M 8 3 v 10 M 3 8 h 10";
+    out property <string> menos: "M 3 8 h 10";
+    out property <string> arriba: "M 4 10 l 4 -4 4 4";
+    out property <string> abajo: "M 4 6 l 4 4 4 -4";
+    out property <string> cerrar: "M 4 4 l 8 8 M 12 4 l -8 8";
+    out property <string> ojo: "M 1.5 8 S 4 3.5 8 3.5 14.5 8 14.5 8 12 12.500 8 12.500 1.500 8 1.500 8 z  M 8 6 a 2 2 0 1 0 0 4 2 2 0 0 0 0 -4 z ";
+    out property <string> ciego: "M 2 2 l 12 12 M 6.500 3.700 A 6.500 6.500 0 0 1 8 3.500 c 4 0 6.500 4.500 6.500 4.500 a 12 12 0 0 1 -2 2.500 M 4 5 a 11 11 0 0 0 -2.500 3 S 4 12.500 8 12.500 a 6 6 0 0 0 2.500 -.6";
+    out property <string> llave: "M 4.500 7.500 v -2 a 3.500 3.500 0 0 1 7 0 v 2 M 3.500 7.500 h 9 v 6 h -9 z ";
+    out property <string> abierto: "M 4.500 7.500 v -2 a 3.500 3.500 0 0 1 6.700 -1.400 M 3.500 7.500 h 9 v 6 h -9 z ";
+    out property <string> ajustes: "M 2 4.500 h 7 M 12 4.500 h 2 M 2 11.500 h 2 M 7 11.500 h 7 M 10.500 3 v 3 M 5.500 10 v 3";
+    out property <string> sonido: "M 2.500 6 v 4 H 5 l 3.500 3 V 3 L 5 6 z  M 11 5.500 a 3.500 3.500 0 0 1 0 5 M 12.800 3.500 a 6.300 6.300 0 0 1 0 9";
+    out property <string> mudo: "M 2.500 6 v 4 H 5 l 3.500 3 V 3 L 5 6 z  M 11 6 l 3.500 4 M 14.500 6 L 11 10";
+    out property <string> grabar: "M 8 3.500 a 4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0 -9 z ";
+    out property <string> pausa: "M 5.500 3.500 v 9 M 10.500 3.500 v 9";
+    out property <string> foto: "M 2 5 h 2.500 L 6 3 h 4 l 1.500 2 H 14 v 8 H 2 z  M 8 6.500 a 2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0 -4.600 z ";
+    out property <string> puntos: "M 3.3 8 L 3.7 8 M 7.8 8 L 8.2 8 M 12.3 8 L 12.7 8";
+    out property <string> deshacer: "M 5 3 L 2 6 l 3 3 M 2 6 h 7 a 4 4 0 0 1 0 8 H 6";
+    out property <string> rehacer: "M 11 3 l 3 3 -3 3 M 14 6 H 7 a 4 4 0 0 0 0 8 h 3";
+    out property <string> vinculo: "M 6.500 9.500 l 3 -3 M 7 4.500 l 1.500 -1.500 a 3 3 0 0 1 4.500 4.500 L 11.500 9 M 9 11.500 L 7.500 13 A 3 3 0 0 1 3 8.500 L 4.500 7";
+    out property <string> recorte: "M 4 1.500 V 12 h 10.500 M 1.500 4 H 12 v 10.500";
+    out property <string> repetir: "M 3 8 a 5 5 0 0 1 8.700 -3.400 L 13 6 M 13 3 v 3 h -3 M 13 8 a 5 5 0 0 1 -8.700 3.400 L 3 10 M 3 13 v -3 h 3";
+    out property <string> carpeta: "M 1.500 4 h 4.500 l 1.500 2 h 7 v 7 h -13 z ";
+    out property <string> oreja: "M 3 9 V 8 a 5 5 0 0 1 10 0 v 1 M 3 9 h 2 v 4 H 3 z  M 11 9 h 2 v 4 h -2 z ";
+    out property <string> derecha: "M 6 4 L 10 8 L 6 12";
+    out property <string> lapiz: "M 3 13 L 3.6 10.2 L 10.8 3 L 13 5.2 L 5.8 12.4 Z";
+    public pure function de(n: string) -> string {
+        if n == "mas" { return mas; }
+        if n == "menos" { return menos; }
+        if n == "arriba" { return arriba; }
+        if n == "abajo" { return abajo; }
+        if n == "cerrar" { return cerrar; }
+        if n == "ojo" { return ojo; }
+        if n == "ciego" { return ciego; }
+        if n == "llave" { return llave; }
+        if n == "abierto" { return abierto; }
+        if n == "ajustes" { return ajustes; }
+        if n == "sonido" { return sonido; }
+        if n == "mudo" { return mudo; }
+        if n == "grabar" { return grabar; }
+        if n == "pausa" { return pausa; }
+        if n == "foto" { return foto; }
+        if n == "puntos" { return puntos; }
+        if n == "deshacer" { return deshacer; }
+        if n == "rehacer" { return rehacer; }
+        if n == "vinculo" { return vinculo; }
+        if n == "recorte" { return recorte; }
+        if n == "repetir" { return repetir; }
+        if n == "carpeta" { return carpeta; }
+        if n == "oreja" { return oreja; }
+        if n == "derecha" { return derecha; }
+        if n == "lapiz" { return lapiz; }
+        return "";
+    }
+}

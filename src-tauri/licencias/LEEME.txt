@@ -1,0 +1,35 @@
+Nora's Broadcaster: licencias
+
+La app (interfaz, nora-motor y nora-nucleo) es software libre con licencia GPL-3.0 o posterior.
+Es gratis: no tiene pagos, anuncios ni versión de prueba.
+
+Incluye, sin modificar salvo donde se indica:
+- libobs y módulos de OBS Studio 33.0.3 (GPL-2.0 o posterior). https://github.com/obsproject/obs-studio/tree/33.0.3
+  En Linux, obs-ffmpeg se compiló con ENABLE_NEW_MPEGTS_OUTPUT=OFF.
+- FFmpeg 8.1 (GPL-2.0 o posterior; los componentes "version3", GPL-3.0). https://ffmpeg.org
+  Windows: bibliotecas de obs-deps, https://github.com/obsproject/obs-deps, y ffmpeg.exe de https://github.com/BtbN/FFmpeg-Builds
+  Linux: https://github.com/BtbN/FFmpeg-Builds
+- x264 (GPL-2.0 o posterior). https://code.videolan.org/videolan/x264
+- librtmp, dentro del módulo de salida de OBS (LGPL-2.1 o posterior). http://rtmpdump.mplayerhq.hu
+  Copyright (C) 2005-2008 Team XBMC, 2008-2009 Andrej Stepanchuk, 2009-2010 Howard Chu.
+- Mbed TLS 3 (Apache-2.0 o GPL-2.0 o posterior). https://github.com/Mbed-TLS/mbedtls
+- eSpeak NG 1.52.0, la voz compacta del bot (GPL-3.0 o posterior), con sonic (Apache-2.0). https://github.com/espeak-ng/espeak-ng/tree/1.52.0
+  Compilado con motor/voz.sh, sin los diccionarios ampliados del ruso.
+- librist (BSD-2), SRT (MPL-2.0), libcurl (curl), zlib (zlib), jansson (MIT), oneVPL (MIT), speexdsp (BSD-3), w32-pthreads (LGPL-2.1).
+- Dentro de nora-nucleo, el motor propio: RNNoise (BSD-3), https://github.com/xiph/rnnoise; SpeexDSP (BSD-3); libvpl de Intel (MIT),
+  https://github.com/intel/libvpl; nvEncodeAPI.h de NVIDIA (MIT); y JSON for Modern C++ (MIT), https://github.com/nlohmann/json
+
+El conjunto se distribuye bajo GPL-3.0 o posterior. El código fuente completo de la app y las instrucciones para
+compilarla se publican junto a cada versión.
+
+Para gastar menos y evitar licencias que no combinan con la GPL, NO se incluyen Chromium (CEF), Qt, los efectos de NVIDIA ni el módulo VST.
+
+Voces naturales: no vienen incluidas. Si las pides, la app descarga Piper (MIT, https://github.com/rhasspy/piper) y la voz elegida
+de https://huggingface.co/rhasspy/piper-voices. Cada voz tiene su propia licencia, que se muestra antes de descargarla.
+
+OBS es una marca de OBS Project. Nora's Broadcaster no está afiliada a OBS Project.
+
+Voces nuevas: tampoco vienen incluidas. Si las pides, la app descarga Supertonic 3 (Supertone Inc., BigScience Open RAIL-M,
+https://huggingface.co/Supertone/supertonic-3). Se pueden usar gratis, también en directos con ingresos. La licencia prohíbe usarlas para
+engañar, hacerse pasar por otra persona o hacer daño, y pide decir que la voz la genera una computadora.
+Las hace hablar ONNX Runtime (MIT, Microsoft), que sí viene incluido.

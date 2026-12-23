@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nora's Broadcaster</title>
+<style>
+:root{color-scheme:dark;font:16px/1.35 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:#0f1411;color:#e8f2eb;padding:14px max(14px,env(safe-area-inset-right)) 30px max(14px,env(safe-area-inset-left))}
+h2{font-size:14px;color:#93a599;margin:22px 0 8px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px}
+button{font:inherit;font-weight:600;color:inherit;background:#1f2922;border:2px solid transparent;border-radius:9px;min-height:62px;padding:8px;overflow-wrap:anywhere}button:active{background:#2a362e}
+.si{border-color:#16e05a;color:#7dffa8}.vivo{background:#c62f2f;color:#fff}.mudo{color:#ff8b8b}.on{color:#93a599;font-size:13px;display:block;font-weight:400}
+#a{position:sticky;top:0;padding:8px 12px;margin:-14px -14px 0;background:#161d18}#e{color:#ffb4b4;min-height:0}label{display:grid;gap:4px;padding:6px 0}input{width:100%;accent-color:#16e05a;height:28px}
+</style><div id="a" role="status">Conectando…</div><p id="e" role="alert"></p><main id="m"></main>
+<script>
+const T=/*TEXTOS*/{},t=(s)=>T[s]||s;const $=(i)=>document.getElementById(i);let k=location.hash.slice(1)||localStorage.k||'',ws,est;if(location.hash){localStorage.k=k;history.replaceState(0,'','/')}
+const hacer=(accion,datos={})=>ws?.readyState===1&&ws.send(JSON.stringify({accion,datos}));
+function boton(t,f,c='',s=''){const b=document.createElement('button');b.textContent=t;b.className=c;if(s){const x=document.createElement('span');x.className='on';x.textContent=s;b.append(x)}b.onclick=f;return b}
+function grupo(t,l){if(!l.length)return[];const h=document.createElement('h2');h.textContent=t;const g=document.createElement('div');g.className='g';g.append(...l);return[h,g]}
+let armado=0,moviendo=0;
+function pintar(){const s=est;if(!s||moviendo)return;$('a').textContent=s.directo?t('EN VIVO'):s.graba?t('Grabando'):t('Listo');
+$('m').replaceChildren(...grupo(t('Control'),[boton(s.directo?(armado?t('Toca otra vez'):t('Detener directo')):t('Transmitir'),()=>{if(s.directo&&!armado){armado=1;pintar();setTimeout(()=>{armado=0;pintar()},3000);return}armado=0;hacer('transmitir',{on:!s.directo})},s.directo?'vivo':''),boton(s.graba?t('Detener grabación'):t('Grabar'),()=>hacer('grabar',{on:!s.graba}),s.graba?'vivo':''),...(s.repite?[boton(t('Guardar repetición'),()=>hacer('guardar_repeticion'))]:[]),boton(t('Tomar foto'),()=>hacer('foto'))]),
+...grupo(t('Escenas'),s.escenas.map(x=>boton(x.nombre,()=>hacer('escena',{escena:x.id}),x.activa?'si':''))),...grupo(t('Botones'),s.macros.map(x=>boton(x.nombre,()=>hacer('macro',{id:x.id})))),...grupo(t('Sonido'),s.sonidos.map(x=>boton(x.nombre,()=>hacer('mudo',{fuente:x.id}),x.mudo?'mudo':'',x.mudo?t('Silenciado'):t('Se escucha')))),
+...s.sonidos.map(x=>{const l=document.createElement('label'),i=document.createElement('input');i.type='range';i.min=0;i.max=1;i.step=.01;i.value=Math.cbrt(x.volumen);l.append(x.nombre,i);i.oninput=()=>{moviendo=1;hacer('volumen',{fuente:x.id,valor:i.value**3})};i.onchange=()=>{moviendo=0};return l}))}
+function abrir(){if(!k){$('a').textContent=t('Escanea otra vez el código desde la app');return}ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>ws.send(JSON.stringify({clave:k}));
+let mal=0;ws.onmessage=(e)=>{const v=JSON.parse(e.data);if(v.error==='clave'){mal=1;localStorage.removeItem('k');$('a').textContent=t('El código cambió. Escanéalo otra vez.')}else if(v.error){$('e').textContent=t(v.error);setTimeout(()=>$('e').textContent='',6000)}else{est=v;pintar()}};
+ws.onclose=()=>{if(!mal){$('a').textContent=t('Sin conexión. Reintentando…');setTimeout(abrir,2000)}}}$('a').textContent=t('Conectando…');abrir()
+</script></html>

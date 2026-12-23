@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "resources": { "bin/motor-windows/": "motor/", "bin/voz-windows/": "voz/", "bin/ventana-windows/nora-ventana.exe": "nora-ventana.exe", "licencias/": "licencias/" },
+    "windows": { "nsis": { "installerHooks": "windows/instalador.nsh", "customLanguageFiles": { "Spanish": "windows/Spanish.nsh" } } }
+  }
+}

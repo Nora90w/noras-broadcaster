@@ -1,0 +1,17 @@
+{
+  "bundle": {
+    "targets": ["deb", "rpm", "appimage"],
+    "resources": { "bin/motor-linux/": "motor/", "bin/voz-linux/": "voz/", "bin/ventana-linux/nora-ventana": "nora-ventana", "licencias/": "licencias/" },
+    "linux": {
+      "appimage": { "bundleMediaFramework": true },
+      "deb": {
+        "depends": ["libpulse0", "libcurl4 | libcurl4t64 | libcurl3-gnutls", "libxcomposite1", "libxkbcommon0", "libwayland-egl1", "libegl1", "libva2", "libva-drm2", "libpci3", "libuuid1", "libxcb-xinerama0", "libxcb-composite0", "libxcb-randr0", "libxcb-xfixes0", "libxcb-shm0", "libv4l-0 | libv4l-0t64", "libfontconfig1", "libfreetype6", "libpangocairo-1.0-0", "libgl1", "libxrandr2", "libxfixes3", "libxext6"],
+        "recommends": ["libpipewire-0.3-0 | libpipewire-0.3-0t64", "speech-dispatcher", "xdg-desktop-portal", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good"]
+      },
+      "rpm": {
+        "depends": ["pulseaudio-libs", "libcurl", "libXcomposite", "libxkbcommon", "libwayland-egl", "libglvnd-egl", "libva", "pciutils-libs", "libuuid", "libxcb", "libv4l", "fontconfig", "freetype", "pango", "libglvnd-glx", "libXrandr", "libXfixes", "libXext"],
+        "recommends": ["pipewire-libs", "speech-dispatcher", "xdg-desktop-portal", "gstreamer1-plugins-base", "gstreamer1-plugins-good"]
+      }
+    }
+  }
+}

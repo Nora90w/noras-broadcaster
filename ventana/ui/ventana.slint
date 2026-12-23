@@ -1,0 +1,409 @@
+// La ventana de Nora's Broadcaster. Aquí solo hay dibujo: qué se muestra y qué hace cada clic lo decide paneles.rs.
+import { I } from "iconos.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export global C {
+    in-out property <bool> dia;
+    out property <color> hondo: dia ? #dfe6e1 : #0a0d0b;
+    out property <color> fondo: dia ? #eef3f0 : #0f1411;
+    out property <color> panel: dia ? #ffffff : #161d18;
+    out property <color> alza: dia ? #e9f0eb : #1f2922;
+    out property <color> linea: dia ? #cbd7cf : #2a362e;
+    out property <color> texto: dia ? #111a14 : #e8f2eb;
+    out property <color> tenue: dia ? #55665b : #93a599;
+    out property <color> verde: dia ? #0a9c3c : #16e05a;
+    out property <color> claro: dia ? #067a2d : #7dffa8;
+    out property <color> sobre: dia ? #ffffff : #02170a;
+    out property <color> vivo: dia ? #c62828 : #ff4d4d;
+    out property <color> aviso: dia ? #8a5a00 : #ffc857;
+}
+
+export struct ItemMenu { texto: string, marca: bool, no: bool, raya: bool, sub: bool }
+export struct CeldaUi { clase: string, texto: string, valor: string, ayuda: string, num: float, min: float, max: float, paso: float, si: bool, no: bool, ancho: length, color: color }
+export struct LineaUi { celdas: [CeldaUi], sangria: length, junto: bool }
+export struct UnoUi { id: string, texto: string, si: bool, vivo: bool, apagado: bool, edita: bool, i1: string, i2: string }
+export struct CanalUi { id: string, texto: string, db: string, v: float, mudo: bool, oye: bool }
+export struct DestinoUi { id: string, texto: string, sub: string, marca: color, on: bool, sale: bool, mal: bool, luz: int }
+export struct MensajeUi { id: string, quien: string, texto: string, sitio: string, color: color, oculto: bool }
+export struct DatoUi { n: string, v: string, p: float }
+export struct PanelUi { id: string, nombre: string, peso: float, corto: bool }
+export struct HojaUi { id: string, nombre: string, si: bool, vivo: bool, peso: float }
+export struct AvisoUi { id: string, texto: string, mal: bool, accion: string }
+export struct BotonUi { id: string, texto: string, ayuda: string, si: bool, no: bool }
+
+export global D {
+    in property <[PanelUi]> izquierda;
+    in property <[PanelUi]> derecha;
+    in property <[PanelUi]> abajo;
+    in property <length> ancho-izquierda: 270px;
+    in property <length> ancho-derecha: 310px;
+    in property <length> alto-abajo: 250px;
+    in property <[UnoUi]> escenas;
+    in property <[UnoUi]> fuentes;
+    in property <string> nota-fuentes;
+    in property <string> aviso-fuentes;
+    in property <bool> elegidas;
+    in property <bool> una;
+    in property <bool> varias-escenas;
+    in property <bool> listo;
+    in property <[CanalUi]> canales;
+    in property <[float]> niveles;
+    in property <[DestinoUi]> destinos;
+    in property <[LineaUi]> notas-destinos;
+    in property <[LineaUi]> controles;
+    in property <[LineaUi]> edicion;
+    in property <[LineaUi]> actividad;
+    in property <[LineaUi]> botones;
+    in property <[DatoUi]> consumo;
+    in property <[LineaUi]> detalle;
+    in property <[BotonUi]> pestanas;
+    in property <[MensajeUi]> mensajes;
+    in property <[BotonUi]> sitios;
+    in property <[LineaUi]> nota-chat;
+    in property <length> letra: 14px;
+    in property <bool> bot;
+    in property <bool> responde;
+    in-out property <string> ayuda;
+    // Lo que se tocó: zona, cuál, valor y dónde está en la ventana.
+    callback tocar(string, string, string, length, length);
+    // Un borde que se arrastra: lado, cuál, dónde va el ratón y si recién empieza.
+    callback borde(string, int, length, bool, length);
+    callback zona(string, length, length, length, length);
+    callback tecla(string, bool, bool, bool, bool) -> bool;
+    pure callback tr(string) -> string;
+    in property <int> idioma;
+    public pure function t(s: string) -> string { idioma; return tr(s); }
+}
+
+component T inherits Text { color: C.texto; font-size: 13px; vertical-alignment: center; overflow: elide; accessible-role: none; }
+component Dibujo inherits Path { in property <string> n; width: 16px; height: self.width; viewbox-width: 16; viewbox-height: 16; commands: I.de(n); stroke: C.texto; stroke-width: 1.4px * (self.width / 16px); stroke-line-cap: round; fill: transparent; }
+component Ic inherits Rectangle {
+    in property <string> n; in property <color> c: C.texto; in property <length> d: 16px; in property <string> ayuda; in property <bool> no; in property <bool> si;
+    callback toca(length, length);
+    width: d + 10px; height: d + 10px; border-radius: 6px; background: si || (a.has-hover && !no) ? C.alza : transparent;
+    accessible-role: button; accessible-label: ayuda; accessible-enabled: !no; accessible-action-default => { root.toca(root.absolute-position.x, root.absolute-position.y + root.height); }
+    a := TouchArea { enabled: !no; clicked => { root.toca(root.absolute-position.x, root.absolute-position.y + root.height); } changed has-hover => { D.ayuda = self.has-hover ? root.ayuda : ""; } }
+    Dibujo { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: d; n: root.n; stroke: no ? C.linea : si ? C.claro : c; }
+}
+component Boton inherits Rectangle {
+    in property <string> texto; in property <string> icono; in property <bool> fuerte; in property <bool> rojo; in property <bool> si; in property <bool> no; in property <string> ayuda; in property <color> filo: C.verde; in property <bool> con-filo;
+    callback toca(length, length);
+    in property <bool> flojo; height: 32px; min-width: flojo ? 44px : caja.preferred-width; border-radius: 7px; opacity: no ? 0.45 : 1;
+    background: rojo ? C.vivo : fuerte ? C.verde : a.pressed ? C.linea : C.alza; border-width: (a.has-hover && !no) || si || con-filo ? 1px : 0px; border-color: filo;
+    accessible-role: button; accessible-label: texto; accessible-enabled: !no; accessible-action-default => { root.toca(root.absolute-position.x, root.absolute-position.y + root.height); }
+    a := TouchArea { enabled: !no; clicked => { root.toca(root.absolute-position.x, root.absolute-position.y + root.height); } changed has-hover => { D.ayuda = self.has-hover ? root.ayuda : ""; } }
+    caja := HorizontalLayout { padding-left: 11px; padding-right: 11px; spacing: 7px; alignment: center;
+        if icono != "": VerticalLayout { alignment: center; Dibujo { n: icono; stroke: rojo ? white : fuerte ? C.sobre : C.texto; } }
+        if texto != "": T { text: texto; horizontal-alignment: center; color: rojo ? white : fuerte ? C.sobre : si ? C.claro : C.texto; font-weight: fuerte || rojo ? 600 : 400; }
+    }
+}
+// Texto que se escribe. Mientras tiene el teclado, lo que llega de afuera no lo pisa.
+component Entrada inherits Rectangle {
+    in property <string> valor; in property <string> ayuda; in property <bool> viva; in property <bool> no; in property <bool> largo; in property <bool> clave; in property <bool> tomar;
+    property <string> puesto;
+    callback cambia(string); callback acepta(); callback escapa();
+    height: largo ? 78px : 30px; border-radius: 6px; background: C.hondo; border-width: 1px; border-color: ti.has-focus ? C.verde : C.linea; opacity: no ? 0.5 : 1; clip: true;
+    function guardar() { if ti.text != puesto { puesto = ti.text; root.cambia(ti.text); if !largo { puesto = valor; ti.text = valor; } } }
+    changed valor => { if !ti.has-focus || !viva { ti.text = valor; puesto = valor; } }
+    init => { ti.text = valor; puesto = valor; if tomar { ti.focus(); ti.select-all(); } }
+    TouchArea { mouse-cursor: text; clicked => { ti.focus(); } }
+    if ti.text == "" && ayuda != "": T { x: 9px; width: parent.width - 18px; height: 28px; text: ayuda; color: C.tenue; }
+    ti := TextInput {
+        x: 9px; y: largo ? 6px : 0px; width: parent.width - 18px; height: largo ? parent.height - 12px : parent.height; vertical-alignment: largo ? top : center; font-size: 13px; color: C.texto; selection-background-color: C.verde; selection-foreground-color: C.sobre;
+        single-line: !largo; wrap: largo ? word-wrap : no-wrap; enabled: !no; input-type: clave ? InputType.password : InputType.text; accessible-label: ayuda;
+        edited => { if viva { puesto = self.text; root.cambia(self.text); } }
+        accepted => { root.guardar(); root.acepta(); }
+        changed has-focus => { if !self.has-focus { root.guardar(); } }
+        key-pressed(e) => { if e.text == Key.Escape { self.text = valor; puesto = valor; self.clear-focus(); root.escapa(); return accept; } return reject; }
+    }
+}
+component Barra inherits Rectangle {
+    in property <float> v; in property <float> min; in property <float> max: 1; in property <float> paso; in property <bool> no; in property <string> nombre;
+    property <float> p: clamp((v - root.min) / Math.max(root.max - root.min, 0.0001), 0, 1);
+    callback cambia(float); callback vuelve();
+    height: 22px; min-width: 40px; opacity: no ? 0.5 : 1;
+    accessible-role: slider; accessible-label: nombre; accessible-value: v; accessible-value-minimum: min; accessible-value-maximum: max;
+    function poner(x: length) { root.cambia(paso > 0 ? round((min + clamp(x / self.width, 0, 1) * (max - min)) / paso) * paso : min + clamp(x / self.width, 0, 1) * (max - min)); }
+    Rectangle { y: 8px; height: 6px; border-radius: 3px; background: C.linea; Rectangle { x: 0; width: parent.width * p; border-radius: 3px; background: C.verde; } }
+    Rectangle { x: (parent.width - 14px) * p; y: 4px; width: 14px; height: 14px; border-radius: 7px; background: C.dia ? #55665b : #d6dcd8; }
+    TouchArea { enabled: !no; pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.poner(self.mouse-x); } } moved => { root.poner(self.mouse-x); } double-clicked => { root.vuelve(); } }
+}
+component Casilla inherits Rectangle {
+    in property <bool> si; in property <string> texto; in property <bool> no; callback cambia(bool);
+    height: max(24px, l.preferred-height); opacity: no ? 0.5 : 1;
+    accessible-role: checkbox; accessible-label: texto; accessible-checkable: true; accessible-checked: si; accessible-action-default => { root.cambia(!si); }
+    Rectangle { x: 0; y: 4px; width: 16px; height: 16px; border-radius: 4px; background: si ? C.verde : C.hondo; border-width: si ? 0px : 1px; border-color: C.tenue;
+        if si: Path { width: 11px; height: 11px; viewbox-width: 16; viewbox-height: 16; commands: "M 3 8 L 7 12 L 13 4"; stroke: C.sobre; stroke-width: 2px; } }
+    l := HorizontalLayout { padding-left: 24px; T { text: texto; wrap: word-wrap; overflow: clip; } }
+    TouchArea { enabled: !no; clicked => { root.cambia(!si); } }
+}
+// Un trazo de tecla para un atajo.
+component Tecla inherits Rectangle {
+    in property <string> valor; in property <string> ayuda; callback pulsa(string, bool, bool, bool, bool);
+    height: 30px; border-radius: 6px; background: C.hondo; border-width: 1px; border-color: f.has-focus ? C.verde : C.linea;
+    TouchArea { clicked => { f.focus(); } pointer-event(e) => { if e.kind == PointerEventKind.down && f.has-focus { if e.button == PointerEventButton.middle { root.pulsa("raton3", e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta); } if e.button == PointerEventButton.back { root.pulsa("raton4", e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta); } if e.button == PointerEventButton.forward { root.pulsa("raton5", e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta); } } } }
+    f := FocusScope { key-pressed(e) => { if e.text == Key.Tab || e.text == Key.Escape { return reject; } root.pulsa(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta); return accept; } }
+    T { x: 9px; width: parent.width - 18px; text: valor != "" ? valor : ayuda; color: valor != "" ? C.texto : C.tenue; }
+}
+component Celda inherits Rectangle {
+    in property <CeldaUi> c; in property <string> zona; in property <string> donde;
+    function va(v: string) { D.tocar(zona, donde, v, root.absolute-position.x, root.absolute-position.y + root.height); }
+    horizontal-stretch: c.ancho > 0px || c.clase == "icono" ? 0 : (c.clase == "boton" || c.clase == "principal") && c.min == 0 ? 0 : 1;
+    min-width: c.ancho > 0px ? c.ancho : l.min-width; preferred-width: c.ancho > 0px ? c.ancho : c.clase == "boton" || c.clase == "principal" || c.clase == "ancho" ? l.preferred-width : 0px; max-width: c.ancho > 0px ? c.ancho : 10000px;
+    min-height: l.min-height;
+    l := VerticalLayout { alignment: center;
+        if c.clase == "boton" || c.clase == "principal" || c.clase == "rojo" || c.clase == "ancho": Boton { height: c.max > 0 ? c.max * 1px : 32px; texto: c.texto; icono: c.valor; ayuda: c.ayuda; flojo: c.min > 0; fuerte: c.clase == "principal"; rojo: c.clase == "rojo"; si: c.si; no: c.no; filo: c.color.to-hsv().alpha > 0 ? c.color : C.verde; con-filo: c.color.alpha > 0; toca => { root.va(""); } }
+        if c.clase == "icono": Ic { n: c.valor; ayuda: c.ayuda; no: c.no; si: c.si; d: 14px; toca => { root.va(""); } }
+        if c.clase == "casilla": Casilla { texto: c.texto; si: c.si; no: c.no; cambia(v) => { root.va(v ? "1" : "0"); } }
+        if c.clase == "entrada" || c.clase == "largo" || c.clase == "clave": Entrada { valor: c.valor; ayuda: c.ayuda; no: c.no; viva: c.paso > 0; largo: c.clase == "largo"; clave: c.clase == "clave"; cambia(v) => { root.va(v); } }
+        if c.clase == "barra": Barra { v: c.num; min: c.min; max: c.max; paso: c.paso; no: c.no; nombre: c.texto; cambia(v) => { root.va(v); } vuelve => { if c.valor != "" { root.va(c.valor.to-float()); } } }
+        if c.clase == "lista": Rectangle { height: 30px; min-width: 60px; border-radius: 6px; background: C.alza; border-width: 1px; border-color: ta.has-hover && !c.no ? C.verde : C.linea; opacity: c.no ? 0.5 : 1; accessible-role: button; accessible-label: c.texto;
+            T { x: 9px; width: parent.width - 34px; text: c.texto; } Dibujo { x: parent.width - 23px; width: 13px; n: "abajo"; stroke: C.tenue; } ta := TouchArea { enabled: !c.no; clicked => { root.va(""); } } }
+        if c.clase == "color": Rectangle { height: 30px; HorizontalLayout { spacing: 5px; Rectangle { width: 30px; border-radius: 6px; background: c.color; border-width: 1px; border-color: C.linea; TouchArea { enabled: !c.no; clicked => { root.va("?"); } } } Entrada { valor: c.valor; no: c.no; cambia(v) => { root.va(v); } } } }
+        if c.clase == "texto" || c.clase == "tenue": T { text: c.texto; wrap: c.ancho > 0px ? no-wrap : word-wrap; color: c.no ? C.tenue : c.clase == "tenue" ? C.tenue : C.texto; min-height: 20px; }
+        if c.clase == "cifra": T { text: c.texto; horizontal-alignment: right; min-height: 20px; }
+        if c.clase == "titulo": T { text: c.texto; font-size: 15px; font-weight: 600; min-height: 26px; wrap: word-wrap; }
+        if c.clase == "grupo": T { text: c.texto; font-weight: 600; color: C.claro; min-height: 34px; vertical-alignment: bottom; }
+        if c.clase == "rotulo": T { text: c.texto; color: C.tenue; font-size: 12px; min-height: 18px; wrap: word-wrap; }
+        if c.clase == "nota" || c.clase == "aviso": T { text: c.texto; wrap: word-wrap; color: c.clase == "aviso" ? C.aviso : C.tenue; font-size: 12.5px; }
+        if c.clase == "nombre": Rectangle { height: 26px; border-radius: 6px; background: tn.has-hover ? C.alza : transparent; HorizontalLayout { padding-left: 4px; spacing: 5px; VerticalLayout { alignment: center; Dibujo { width: 12px; n: c.si ? "abajo" : "derecha"; stroke: C.tenue; } } T { text: c.texto; } } tn := TouchArea { clicked => { root.va(""); } } }
+        if c.clase == "opcion": Rectangle { height: op.preferred-height; border-radius: 8px; background: C.alza; border-width: c.si || to.has-hover ? 1px : 0px; border-color: C.verde; accessible-role: button; accessible-label: c.texto;
+            op := VerticalLayout { padding: 9px; spacing: 3px; T { text: c.texto; font-weight: 600; color: c.si ? C.claro : C.texto; wrap: word-wrap; } if c.ayuda != "": T { text: c.ayuda; font-size: 12px; color: C.tenue; wrap: word-wrap; } } to := TouchArea { enabled: !c.no; clicked => { root.va(""); } } }
+        if c.clase == "progreso": Rectangle { height: 6px; border-radius: 3px; background: C.linea; clip: true; Rectangle { x: 0; width: parent.width * clamp(c.num, 0, 1); background: C.verde; } }
+        if c.clase == "tecla": Tecla { valor: c.valor; ayuda: c.ayuda; pulsa(k, a, b, d, e) => { root.va((a ? "c" : "") + (b ? "a" : "") + (d ? "s" : "") + (e ? "m" : "") + "|" + k); } }
+        if c.clase == "registro": Rectangle { height: 340px; border-radius: 6px; background: C.hondo; clip: true; ScrollView { TextInput { x: 9px; y: 7px; width: 1400px; text: c.valor; read-only: true; single-line: false; color: C.texto; font-size: 12px; } } }
+        if c.clase == "qr": Rectangle { height: 190px; Rectangle { x: 0; width: 190px; border-radius: 8px; background: white; Path { x: 11px; y: 11px; width: 168px; height: 168px; viewbox-width: c.num; viewbox-height: c.num; commands: c.valor; fill: black; stroke-width: 0; } } }
+    }
+}
+component Forma inherits VerticalLayout {
+    in property <[LineaUi]> lineas; in property <string> zona;
+    alignment: start;
+    for l[i] in lineas: HorizontalLayout { padding-top: i == 0 ? 0px : l.junto ? 2px : 7px; padding-left: l.sangria; spacing: 6px;
+        for c[j] in l.celdas: Celda { c: c; zona: root.zona; donde: i + "|" + j; } }
+}
+component Hoja-forma inherits ScrollView { in property <[LineaUi]> lineas; in property <string> zona; in property <length> margen: 9px;
+    content-width: self.visible-width; content-height: f.preferred-height + 2 * margen;
+    f := Forma { x: margen; y: margen; width: root.visible-width - 2 * margen; height: self.preferred-height; lineas: root.lineas; zona: root.zona; } }
+
+component Uno inherits Rectangle {
+    in property <UnoUi> u; in property <string> zona;
+    function va(v: string) { D.tocar(zona, u.id, v, root.absolute-position.x + a.mouse-x, root.absolute-position.y + a.mouse-y); }
+    height: 29px; border-radius: 6px; background: u.si || a.has-hover ? C.alza : transparent;
+    accessible-role: list-item; accessible-label: u.texto; accessible-item-selected: u.si;
+    // Arrastrar una fila la cambia de lugar: la raya muestra dónde va a quedar.
+    property <bool> lleva; property <int> salta: floor(a.mouse-y / root.height);
+    if lleva && salta != 0: Rectangle { x: 0; y: salta > 0 ? (salta + 1) * root.height - 1px : salta * root.height - 1px; width: parent.width; height: 2px; background: C.verde; }
+    if u.vivo: Rectangle { x: 0; y: 5px; width: 3px; height: 19px; border-radius: 1.5px; background: C.vivo; }
+    a := TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down { if e.button == PointerEventButton.right { root.va("menu"); } else if e.button == PointerEventButton.left { root.va(e.modifiers.control ? "ctrl" : e.modifiers.shift ? "shift" : ""); } } else if e.kind == PointerEventKind.up && lleva { lleva = false; if salta != 0 { root.va("lleva:" + salta); } } else if e.kind == PointerEventKind.cancel { lleva = false; } } moved => { if self.pressed && abs(self.mouse-y - self.pressed-y) > 14px { lleva = true; } } double-clicked => { root.va("doble"); } }
+    HorizontalLayout { padding-left: 9px; padding-right: 3px; spacing: 1px;
+        if !u.edita: T { text: u.texto; color: u.si ? C.claro : C.texto; font-weight: u.si ? 600 : 400; opacity: u.apagado ? 0.5 : 1; horizontal-stretch: 1; }
+        if u.edita: Entrada { valor: u.texto; tomar: true; height: 28px; horizontal-stretch: 1; cambia(v) => { root.va("nombre:" + v); } acepta => { root.va("listo"); } escapa => { root.va("listo"); } }
+        if u.i1 != "": VerticalLayout { alignment: center; Ic { d: 14px; n: u.i1; c: C.tenue; toca => { root.va("i1"); } } }
+        if u.i2 != "": VerticalLayout { alignment: center; Ic { d: 14px; n: u.i2; c: C.tenue; toca => { root.va("i2"); } } }
+    }
+}
+component Canal inherits Rectangle {
+    in property <CanalUi> c; in property <float> nivel;
+    function va(v: string, x: length, y: length) { D.tocar("mezclador", c.id, v, x, y); }
+    height: 70px;
+    TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.va("menu", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } } }
+    T { x: 8px; y: 5px; height: 20px; width: parent.width - 90px; text: c.texto; opacity: c.mudo ? 0.5 : 1; }
+    T { x: parent.width - self.width - 8px; y: 5px; height: 20px; text: c.db; color: C.tenue; }
+    if c.oye: Dibujo { x: parent.width - 80px; y: 8px; width: 13px; n: "oreja"; stroke: C.tenue; }
+    Rectangle { x: 8px; y: 29px; width: parent.width - 16px; height: 6px; border-radius: 3px; background: C.hondo; clip: true; opacity: c.mudo ? 0.4 : 1;
+        Rectangle { x: 0; width: parent.width * nivel; clip: true; Rectangle { x: 0; width: root.width - 16px; background: @linear-gradient(90deg, #13b54a 0%, #13b54a 70%, #d9a520 70%, #d9a520 88%, #e04343 88%); } } }
+    Ic { x: 5px; y: 39px; n: c.mudo ? "mudo" : "sonido"; ayuda: c.mudo ? D.t("Activar sonido") : D.t("Silenciar"); c: c.mudo ? C.vivo : C.texto; toca(x, y) => { root.va("mudo", x, y); } }
+    Barra { x: 38px; y: 41px; width: parent.width - 76px; v: c.v; max: 1.1; paso: 0.005; nombre: c.texto; cambia(v) => { root.va("vol:" + v, 0px, 0px); } vuelve => { root.va("vol:1", 0px, 0px); } }
+    Ic { x: parent.width - 31px; y: 39px; n: "puntos"; ayuda: D.t("Más opciones"); c: C.tenue; toca(x, y) => { root.va("menu", x, y); } }
+}
+component Destino inherits Rectangle {
+    in property <DestinoUi> d;
+    function va(v: string, x: length, y: length) { D.tocar("destinos", d.id, v, x, y); }
+    height: 46px; border-radius: 8px; background: a.has-hover ? C.alza : C.dia ? #f4f8f5 : #1a221d; clip: true;
+    Rectangle { x: 0; width: 4px; background: d.marca; }
+    a := TouchArea { clicked => { root.va("", 0px, 0px); } pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.va("menu", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } } }
+    Casilla { x: 13px; y: 11px; width: 20px; height: 24px; si: d.on; no: d.sale; cambia => { root.va("on", 0px, 0px); } }
+    T { x: 40px; y: 4px; height: 20px; width: parent.width - 100px; text: d.texto; }
+    T { x: 40px; y: 23px; height: 18px; width: parent.width - 100px; text: d.sub; font-size: 11.5px; color: d.mal ? C.aviso : C.tenue; }
+    Rectangle { x: parent.width - 50px; width: 8px; height: 8px; border-radius: 4px; background: d.luz == 2 ? C.verde : d.luz == 1 ? C.aviso : C.linea; }
+    Ic { x: parent.width - 34px; d: 14px; n: d.sale ? "cerrar" : "grabar"; ayuda: d.sale ? D.t("Detener este directo") : D.t("Empezar solo este"); toca(x, y) => { root.va("ya", x, y); } }
+}
+component Mensaje inherits Rectangle {
+    in property <MensajeUi> m;
+    height: l.preferred-height; border-radius: 6px; background: a.has-hover ? C.alza : transparent; opacity: m.oculto ? 0.5 : 1;
+    a := TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { D.tocar("mensaje", m.id, "menu", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } } }
+    Rectangle { x: 6px; y: 5px; width: 3px; height: parent.height - 10px; border-radius: 1.5px; background: m.color; }
+    l := VerticalLayout { padding: 4px; padding-left: 16px; padding-right: 8px; spacing: 1px;
+        HorizontalLayout { spacing: 6px; T { text: m.quien; color: m.color; font-weight: 600; font-size: D.letra - 1px; horizontal-stretch: 1; } T { text: m.sitio; color: C.tenue; font-size: 11px; } }
+        T { text: m.texto; wrap: word-wrap; font-size: D.letra; overflow: clip; } }
+}
+component Pie inherits HorizontalLayout { height: 34px; padding-left: 7px; padding-right: 7px; padding-bottom: 6px; spacing: 3px; }
+component Lista inherits ScrollView { content-width: self.visible-width; }
+
+component Contenido inherits Rectangle {
+    in property <string> id; clip: true;
+    function va(v: string, x: length, y: length) { D.tocar(id, "", v, x, y); }
+    if id == "escenas": VerticalLayout {
+        Lista { content-height: e.preferred-height; e := VerticalLayout { width: parent.visible-width; padding-left: 5px; padding-right: 5px; alignment: start; for u in D.escenas: Uno { u: u; zona: "escenas"; } } }
+        Pie { alignment: start; Ic { n: "mas"; ayuda: D.t("Agregar escena"); toca(x, y) => { root.va("mas", x, y); } } Ic { n: "menos"; no: !D.varias-escenas; ayuda: D.t("Quitar escena"); toca(x, y) => { root.va("menos", x, y); } } Ic { n: "puntos"; ayuda: D.t("Más opciones"); toca(x, y) => { root.va("menu", x, y); } } }
+    }
+    if id == "fuentes": VerticalLayout {
+        Lista { content-height: f.preferred-height; f := VerticalLayout { width: parent.visible-width; padding-left: 5px; padding-right: 5px; alignment: start; for u in D.fuentes: Uno { u: u; zona: "fuentes"; }
+            if D.nota-fuentes != "": T { text: D.nota-fuentes; wrap: word-wrap; color: C.tenue; } if D.aviso-fuentes != "": T { text: D.aviso-fuentes; wrap: word-wrap; color: C.aviso; } } }
+        Pie { alignment: start; Ic { n: "mas"; no: !D.listo; ayuda: D.t("Agregar fuente"); toca(x, y) => { root.va("mas", x, y); } } Ic { n: "menos"; no: !D.elegidas; ayuda: D.t("Quitar fuente"); toca(x, y) => { root.va("menos", x, y); } } Ic { n: "arriba"; no: !D.elegidas; ayuda: D.t("Subir"); toca(x, y) => { root.va("sube", x, y); } } Ic { n: "abajo"; no: !D.elegidas; ayuda: D.t("Bajar"); toca(x, y) => { root.va("baja", x, y); } } Ic { n: "lapiz"; no: !D.una; ayuda: D.t("Cambiar nombre"); toca(x, y) => { root.va("nombrar", x, y); } } Ic { n: "puntos"; no: !D.elegidas; ayuda: D.t("Más opciones"); toca(x, y) => { root.va("menu", x, y); } } }
+    }
+    if id == "mezclador": VerticalLayout {
+        Lista { content-height: m.preferred-height; m := VerticalLayout { width: parent.visible-width; padding-left: 3px; padding-right: 3px; alignment: start; for c[i] in D.canales: Canal { c: c; nivel: D.niveles[i]; }
+            if D.canales.length == 0: HorizontalLayout { padding: 8px; T { text: D.t("Agrega el sonido del PC o un micrófono."); wrap: word-wrap; color: C.tenue; } } } }
+    }
+    if id == "destinos": VerticalLayout {
+        Lista { content-height: d.preferred-height; d := VerticalLayout { width: parent.visible-width; padding-left: 6px; padding-right: 6px; spacing: 4px; alignment: start; for x in D.destinos: Destino { d: x; } Forma { padding: 3px; lineas: D.notas-destinos; zona: "notas"; } } }
+    }
+    if id == "controles": Hoja-forma { lineas: D.controles; zona: "controles"; }
+    if id == "propiedades": VerticalLayout {
+        if D.pestanas.length > 0: HorizontalLayout { height: 32px; padding-left: 8px; padding-right: 8px; spacing: 3px; for b in D.pestanas: Boton { height: 27px; horizontal-stretch: 1; texto: b.texto; si: b.si; toca(x, y) => { D.tocar("pestana", b.id, "", x, y); } } }
+        Hoja-forma { lineas: D.edicion; zona: "edicion"; }
+    }
+    if id == "estadisticas": VerticalLayout {
+        for k in 2: HorizontalLayout { height: 52px; padding-left: 11px; padding-right: 11px; spacing: 12px; for j in 3: Rectangle { horizontal-stretch: 1; preferred-width: 0px; property <DatoUi> dato: D.consumo[k * 3 + j];
+            T { x: 0; y: 0; width: parent.width; height: 17px; font-size: 11.5px; color: C.tenue; text: dato.n; } T { x: 0; y: 17px; width: parent.width; height: 20px; font-size: 14px; font-weight: 600; text: dato.v; } Rectangle { x: 0; y: 41px; height: 3px; border-radius: 1.5px; background: C.linea; Rectangle { x: 0; width: parent.width * clamp(dato.p, 0.015, 1); border-radius: 1.5px; background: C.verde; } } } }
+        Hoja-forma { lineas: D.detalle; zona: "detalle"; }
+    }
+    if id == "chat": VerticalLayout {
+        if D.sitios.length > 0: HorizontalLayout { height: 27px; padding-left: 8px; padding-right: 8px; spacing: 2px; alignment: start; for b in D.sitios: Boton { height: 25px; texto: b.texto; si: b.si; ayuda: b.ayuda; no: false; toca(x, y) => { D.tocar("sitio", b.id, "", x, y); } } }
+        if D.nota-chat.length > 0: HorizontalLayout { padding: 9px; Forma { lineas: D.nota-chat; zona: "nota-chat"; } }
+        caja := Lista { vertical-stretch: 1; property <bool> al-final: true; content-height: max(ms.preferred-height, self.visible-height);
+            function bajar() { al-final = true; self.content-y = self.visible-height - self.content-height; }
+            scrolled => { al-final = -self.content-y > self.content-height - self.visible-height - 30px; }
+            changed content-height => { if al-final { self.bajar(); } } changed visible-height => { if al-final { self.bajar(); } }
+            ms := VerticalLayout { y: 0px; width: parent.visible-width; padding-left: 4px; padding-right: 4px; alignment: start; for m in D.mensajes: Mensaje { m: m; } } }
+        if !caja.al-final: HorizontalLayout { padding-left: 9px; padding-right: 9px; Boton { height: 26px; texto: D.t("Ir al último mensaje"); toca => { caja.bajar(); } } }
+        Pie { Ic { n: D.bot ? "sonido" : "mudo"; si: D.bot; ayuda: D.bot ? D.t("El bot lee en voz alta. Clic para callarlo") : D.t("Que el bot lea en voz alta"); toca(x, y) => { root.va("bot", x, y); } } Ic { n: "cerrar"; ayuda: D.t("Limpiar la lista"); toca(x, y) => { root.va("limpiar", x, y); } } Rectangle { horizontal-stretch: 1; }
+            if D.responde: Boton { height: 27px; texto: D.t("Responder"); ayuda: D.t("Abre el chat oficial en tu navegador, con tu cuenta, para responder y moderar"); toca(x, y) => { root.va("responder", x, y); } } Ic { n: "ajustes"; ayuda: D.t("Ajustes del chat y del bot"); toca(x, y) => { root.va("ajustes", x, y); } } }
+    }
+    if id == "actividad": Hoja-forma { lineas: D.actividad; zona: "actividad"; }
+    if id == "botones": Hoja-forma { lineas: D.botones; zona: "botones"; }
+}
+component Panel inherits Rectangle {
+    in property <PanelUi> p; background: C.panel; border-radius: 9px; clip: true;
+    accessible-role: groupbox; accessible-label: p.nombre;
+    property <length> ax: self.absolute-position.x; property <length> ay: self.absolute-position.y;
+    function medir() { D.zona("panel:" + p.id, ax, ay, self.width, self.height); }
+    changed ax => { medir(); } changed ay => { medir(); } changed width => { medir(); } changed height => { medir(); } changed p => { medir(); } init => { medir(); }
+    VerticalLayout {
+        Rectangle { height: 31px;
+            h := TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { D.tocar("panel", p.id, "", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+                    // Tomado del título, el panel se suelta en otro lado.
+                    if e.kind == PointerEventKind.up && e.button == PointerEventButton.left && (abs(self.mouse-x - self.pressed-x) > 24px || abs(self.mouse-y - self.pressed-y) > 24px) { D.tocar("panel", p.id, "lleva", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
+                mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.default; }
+            HorizontalLayout { padding-left: 11px; padding-right: 5px; T { text: p.nombre; font-weight: 600; horizontal-stretch: 1; }
+                if p.id == "mezclador" || p.id == "destinos": VerticalLayout { alignment: center; Ic { d: 14px; n: "mas"; no: p.id == "mezclador" && !D.listo; ayuda: p.id == "destinos" ? D.t("Agregar destino") : D.t("Agregar sonido"); toca(x, y) => { D.tocar(p.id, "", "mas", x, y); } } }
+                VerticalLayout { alignment: center; m := Ic { d: 14px; n: "puntos"; c: h.has-hover ? C.tenue : C.panel; ayuda: D.t("Mover o esconder este panel"); toca(x, y) => { D.tocar("panel", p.id, "", x, y); } } } }
+        }
+        Contenido { id: p.id; vertical-stretch: 1; }
+    }
+}
+component Borde inherits TouchArea {
+    in property <string> lado; in property <int> n: -1; in property <bool> vertical; in property <length> largo;
+    mouse-cursor: vertical ? ns-resize : ew-resize;
+    pure function lugar() -> length { return vertical ? self.absolute-position.y + self.mouse-y : self.absolute-position.x + self.mouse-x; }
+    pointer-event(e) => { if e.kind == PointerEventKind.down { D.borde(lado, n, lugar(), true, largo); } }
+    moved => { D.borde(lado, n, lugar(), false, largo); }
+    Rectangle { background: root.has-hover ? C.verde.with-alpha(0.5) : transparent; border-radius: 2px; x: vertical ? 10px : 2px; y: vertical ? 2px : 10px; width: vertical ? parent.width - 20px : 3px; height: vertical ? 3px : parent.height - 20px; }
+}
+component Columna inherits VerticalLayout { in property <[PanelUi]> de; in property <string> lado;
+    for p[i] in de: Rectangle { vertical-stretch: p.corto ? 0 : p.peso; preferred-height: p.corto ? 96px : 0px; min-height: 60px;
+        Panel { y: i > 0 ? 7px : 0px; height: parent.height - self.y; p: p; } if i > 0: Borde { y: 0px; height: 7px; vertical: true; lado: root.lado; n: i; largo: root.height; } } }
+
+export component Ventana inherits Window {
+    title: "Nora's Broadcaster"; icon: @image-url("../../src-tauri/icons/128x128.png"); preferred-width: 1240px; preferred-height: 780px; min-width: 760px; min-height: 520px; background: C.hondo; default-font-size: 13px;
+    // Al cambiar, la ventana entera se vuelve a dibujar: hace falta donde estaba la vista previa, que es del motor.
+    in-out property <bool> latido;
+    Rectangle { x: 0; y: 0; width: 100%; height: 100%; background: latido ? C.hondo : C.hondo.mix(#000000, 0.99); }
+    in property <[string]> menus; in property <string> perfil; in property <[BotonUi]> lienzos; in property <[HojaUi]> hojas; in property <bool> estudio; in property <bool> deshace; in property <bool> rehace; in property <bool> eligiendo;
+    in property <string> version-nueva; in property <bool> puede-actualizar; in property <string> estado; in property <string> en-vivo; in property <bool> rojo; in property <bool> rec; in property <string> reloj; in property <string> motor; in property <string> caido;
+    in property <[AvisoUi]> avisos;
+    in property <string> pagina; in property <[BotonUi]> paginas; in property <[LineaUi]> forma;
+    in property <string> pregunta; in property <bool> pide; in property <string> valor; in property <string> opcion; in property <string> si; in property <string> error;
+    in-out property <string> escrito;
+    public function a-la-pregunta() { escrito = valor; teclas.focus(); }
+    public function soltar-teclado() { teclas.focus(); }
+    teclas := FocusScope { width: 0px; height: 0px; key-pressed(e) => { if pregunta != "" { if e.text == Key.Escape { D.tocar("pregunta", "", "no", 0px, 0px); return accept; } if e.text == Key.Return { D.tocar("pregunta", escrito, "si", 0px, 0px); return accept; } return reject; } return D.tecla(e.text, e.modifiers.control || e.modifiers.meta, e.modifiers.shift, e.modifiers.alt, false) ? accept : reject; } }
+    VerticalLayout { spacing: 7px; padding-bottom: 7px;
+        Rectangle { background: C.panel; height: 70px; VerticalLayout {
+            HorizontalLayout { height: 31px; padding-left: 5px; padding-right: 11px; padding-top: 2px;
+                for m[i] in menus: Rectangle { border-radius: 6px; background: tm.has-hover ? C.alza : transparent; HorizontalLayout { padding-left: 9px; padding-right: 9px; T { text: m; } } accessible-role: button; accessible-label: m;
+                    tm := TouchArea { clicked => { D.tocar("menus", i, "", parent.absolute-position.x, parent.absolute-position.y + parent.height); } } }
+                Rectangle { horizontal-stretch: 1; } T { text: perfil; color: C.tenue; font-size: 11.5px; } }
+            HorizontalLayout { height: 39px; padding-left: 11px; padding-right: 11px; padding-bottom: 5px; spacing: 6px;
+                VerticalLayout { alignment: center; Image { source: @image-url("img/n24.png"); width: 24px; height: 24px; } }
+                VerticalLayout { alignment: center; HorizontalLayout { spacing: 3px; for b in lienzos: Boton { height: 28px; texto: b.texto; si: b.si; ayuda: b.ayuda; toca(x, y) => { D.tocar("lienzo", b.id, "", x, y); } } } }
+                VerticalLayout { alignment: center; HorizontalLayout { spacing: 3px;
+                    Ic { n: "deshacer"; no: !deshace; ayuda: D.t("Deshacer"); toca(x, y) => { D.tocar("barra", "deshacer", "", x, y); } } Ic { n: "rehacer"; no: !rehace; ayuda: D.t("Rehacer"); toca(x, y) => { D.tocar("barra", "rehacer", "", x, y); } }
+                    Ic { n: "recorte"; si: eligiendo; ayuda: D.t("Elegir una parte de la pantalla. También sirve Shift y arrastrar."); toca(x, y) => { D.tocar("barra", "parte", "", x, y); } } Ic { n: "ojo"; ayuda: D.t("Paneles y guías"); toca(x, y) => { D.tocar("barra", "ver", "", x, y); } } } }
+                T { text: D.ayuda; color: C.tenue; font-size: 12px; horizontal-stretch: 1; }
+                if version-nueva != "": VerticalLayout { alignment: center; Boton { height: 28px; fuerte: true; texto: version-nueva; no: !puede-actualizar; toca(x, y) => { D.tocar("barra", "actualizar", "", x, y); } } }
+                if estado != "": T { text: estado; color: C.tenue; }
+                if en-vivo != "": VerticalLayout { alignment: center; Rectangle { height: 21px; border-radius: 10.5px; background: rojo ? C.vivo : C.aviso; HorizontalLayout { padding-left: 9px; padding-right: 9px; T { text: en-vivo; font-size: 11.5px; font-weight: 700; color: rojo ? white : C.sobre; } } } }
+                if rec: VerticalLayout { alignment: center; Rectangle { height: 21px; border-radius: 10.5px; border-width: 1.5px; border-color: C.vivo; HorizontalLayout { padding-left: 9px; padding-right: 9px; T { text: "REC"; font-size: 11.5px; font-weight: 700; color: C.vivo; } } } }
+                if reloj != "": T { text: reloj; } T { text: motor; color: C.tenue; font-size: 12px; }
+                VerticalLayout { alignment: center; Ic { d: 18px; n: "ajustes"; ayuda: D.t("Ajustes"); toca(x, y) => { D.tocar("barra", "ajustes", "", x, y); } } } } } }
+        if caido != "": Rectangle { height: 32px; background: C.aviso; T { x: 14px; width: parent.width - 28px; text: caido; color: C.sobre; } }
+        if pagina == "": HorizontalLayout { vertical-stretch: 1; padding-left: 7px; padding-right: 7px;
+            if D.izquierda.length > 0: Columna { width: D.ancho-izquierda; de: D.izquierda; lado: "izquierda"; }
+            if D.izquierda.length > 0: Borde { width: 7px; lado: "izquierda"; }
+            Rectangle { horizontal-stretch: 1; min-width: 100px; background: C.fondo; border-radius: 9px;
+                HorizontalLayout { padding: 5px; spacing: 5px; for h[i] in hojas: HorizontalLayout { horizontal-stretch: h.peso; spacing: 5px;
+                    if i > 0 && estudio: VerticalLayout { alignment: center; Boton { fuerte: true; texto: D.t("Pasar al aire"); toca(x, y) => { D.tocar("barra", "aire", "", x, y); } } }
+                    VerticalLayout { horizontal-stretch: 1;
+                        if h.nombre != "": T { height: 19px; text: "  " + h.nombre; font-size: 12px; color: h.vivo ? C.vivo : h.si ? C.claro : C.tenue; }
+                        z := Rectangle { vertical-stretch: 1; min-width: 40px; preferred-width: 0px;
+                            property <length> ax: self.absolute-position.x; property <length> ay: self.absolute-position.y;
+                            function medir() { D.zona(h.id, ax, ay, self.width, self.height); }
+                            changed ax => { medir(); } changed ay => { medir(); } changed width => { medir(); } changed height => { medir(); } init => { medir(); } } } } } }
+            if D.derecha.length > 0: Borde { width: 7px; lado: "derecha"; }
+            if D.derecha.length > 0: Columna { width: D.ancho-derecha; de: D.derecha; lado: "derecha"; } }
+        if pagina == "" && D.abajo.length > 0: VerticalLayout { padding-left: 7px; padding-right: 7px; height: D.alto-abajo;
+            ab := HorizontalLayout { for p[i] in D.abajo: Rectangle { horizontal-stretch: p.peso; preferred-width: 0px; min-width: 90px;
+                Panel { x: i > 0 ? 7px : 0px; width: parent.width - self.x; p: p; } if i > 0: Borde { x: 0px; width: 7px; lado: "abajo"; n: i; largo: ab.width; } } } }
+        if pagina != "": HorizontalLayout { vertical-stretch: 1; padding-left: 7px; padding-right: 7px; spacing: 7px;
+            Rectangle { width: 210px; background: C.panel; border-radius: 9px; VerticalLayout { padding: 8px; spacing: 2px; alignment: start; T { text: "  " + D.t("Ajustes"); font-weight: 600; height: 30px; }
+                for b in paginas: Rectangle { height: 31px; border-radius: 6px; background: b.si || tp.has-hover ? C.alza : transparent; accessible-role: tab; accessible-label: b.texto; T { x: 10px; width: parent.width - 20px; text: b.texto; color: b.si ? C.claro : C.texto; font-weight: b.si ? 600 : 400; } tp := TouchArea { clicked => { D.tocar("ir-pagina", b.id, "", 0px, 0px); } } }
+                Rectangle { height: 8px; } Boton { texto: D.t("Volver"); fuerte: true; toca => { D.tocar("ir-pagina", "", "", 0px, 0px); } } } }
+            Rectangle { background: C.panel; border-radius: 9px; Hoja-forma { width: min(parent.width, 780px); x: 0px; margen: 18px; lineas: forma; zona: "pagina"; } } } }
+    VerticalLayout { x: (parent.width - self.width) / 2; width: min(680px, parent.width - 40px); y: parent.height - self.height - 12px; height: self.preferred-height; spacing: 6px;
+        for a in avisos: Rectangle { height: av.preferred-height; border-radius: 9px; background: a.mal ? #4a1616 : C.alza; border-width: 1px; border-color: a.mal ? #7a2a2a : C.linea; accessible-role: text; accessible-label: a.texto;
+            av := HorizontalLayout { padding: 8px; padding-left: 14px; spacing: 9px; T { text: a.texto; wrap: word-wrap; color: a.mal ? #ffe9e9 : C.texto; horizontal-stretch: 1; min-height: 28px; } if a.accion != "": VerticalLayout { alignment: center; Boton { height: 28px; texto: a.accion; toca => { D.tocar("aviso", a.id, "hacer", 0px, 0px); } } } VerticalLayout { alignment: center; Ic { d: 13px; n: "cerrar"; ayuda: D.t("Cerrar"); c: a.mal ? #ffe9e9 : C.texto; toca => { D.tocar("aviso", a.id, "", 0px, 0px); } } } } } }
+    if pregunta != "": Rectangle { background: #000000a0; TouchArea { }
+        Rectangle { width: min(420px, parent.width - 40px); height: q.preferred-height; border-radius: 11px; background: C.panel; border-width: 1px; border-color: C.linea;
+            q := VerticalLayout { padding: 18px; spacing: 13px; T { text: pregunta; font-size: 15px; font-weight: 600; wrap: word-wrap; overflow: clip; }
+                if pide && opcion == "": Entrada { tomar: true; viva: true; valor: root.valor; cambia(v) => { escrito = v; } acepta => { D.tocar("pregunta", escrito, "si", 0px, 0px); } escapa => { D.tocar("pregunta", "", "no", 0px, 0px); } }
+                if opcion != "": Celda { zona: "opciones"; c: { clase: "lista", texto: opcion }; }
+                if error != "": T { text: error; color: C.vivo; wrap: word-wrap; }
+                HorizontalLayout { spacing: 8px; alignment: end; Boton { texto: D.t("Cancelar"); toca => { D.tocar("pregunta", "", "no", 0px, 0px); } } Boton { texto: si; fuerte: true; toca => { D.tocar("pregunta", escrito, "si", 0px, 0px); } } } } } }
+}
+
+export component VentanaMenu inherits Window {
+    no-frame: true; always-on-top: true; background: C.panel; default-font-size: 13px; title: "Nora's Broadcaster";
+    in property <bool> marcas; in property <[ItemMenu]> items; in property <length> alto; in-out property <length> ver;
+    out property <length> ancho: clamp(medida.preferred-width, 150px, 460px) + 2px;
+    property <int> encima: -1;
+    callback elegir(int); callback entrar(int); callback salir();
+    width: ancho; height: alto;
+    public function enfocar() { f.focus(); }
+    function ir(paso: int) { encima = mod(encima + paso + items.length, items.length); if items[encima].raya { encima = mod(encima + paso + items.length, items.length); } }
+    f := FocusScope { key-pressed(e) => {
+        if e.text == Key.Escape || e.text == Key.LeftArrow { root.salir(); return accept; }
+        if e.text == Key.DownArrow { ir(1); return accept; } if e.text == Key.UpArrow { if encima < 0 { encima = 0; } ir(-1); return accept; }
+        if (e.text == Key.Return || e.text == " ") && encima >= 0 { root.elegir(encima); return accept; } if e.text == Key.RightArrow && encima >= 0 { root.entrar(encima); return accept; } return accept; } }
+    Rectangle { border-width: 1px; border-color: C.linea; }
+    // Solo sirve para saber cuánto mide el texto más largo.
+    medida := VerticalLayout { visible: false; for m in items: HorizontalLayout { padding-left: marcas ? 30px : 10px; padding-right: m.sub ? 32px : 13px; Text { text: m.texto; font-size: 13px; } } }
+    Flickable { x: 1px; y: 5px; width: parent.width - 2px; height: parent.height - 10px; content-height: l.preferred-height; content-y <=> ver; interactive: false;
+        l := VerticalLayout { alignment: start; for m[i] in items: Rectangle { height: m.raya ? 9px : 28px; background: !m.raya && encima == i && !m.no ? C.alza : transparent; accessible-role: button; accessible-label: m.texto;
+            if m.raya: Rectangle { height: 1px; background: C.linea; }
+            if !m.raya: HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 7px;
+                if marcas: Rectangle { width: 13px; if m.marca: Path { width: 11px; height: 11px; viewbox-width: 16; viewbox-height: 16; commands: "M 3 8 L 7 12 L 13 4"; stroke: C.verde; stroke-width: 2px; } }
+                T { text: m.texto; color: m.no ? C.tenue.with-alpha(0.55) : C.texto; horizontal-stretch: 1; } if m.sub: VerticalLayout { alignment: center; Dibujo { width: 12px; n: "derecha"; stroke: C.tenue; } } }
+            if !m.raya: TouchArea { changed has-hover => { if self.has-hover { encima = i; root.entrar(i); } } clicked => { root.elegir(i); } } } } }
+}

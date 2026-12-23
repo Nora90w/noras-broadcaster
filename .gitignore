@@ -1,0 +1,10 @@
+node_modules
+dist
+target
+src-tauri/gen
+src-tauri/bin
+*.key
+src-tauri/licencias/MANUAL-*.html
+__pycache__/
+ventana/target
+src-tauri/cerebro
