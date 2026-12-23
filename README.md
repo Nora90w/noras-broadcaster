@@ -21,6 +21,12 @@ La app no tiene una firma de pago, así que Windows puede mostrar «Windows prot
 - Lee los chats de Kick, Twitch, TikTok y YouTube, con un bot que los dice en voz alta y salta los insultos.
 - 10 idiomas.
 
+## Ayuda
+
+¿Algo falla o tienes una duda? Escríbenos en el [grupo de Discord](https://discord.gg/59hVjh9RDf). Respondemos en 24 a 48 horas.
+
+Si no usas Discord, también puedes contarlo en [Issues](https://github.com/Nora90w/noras-broadcaster/issues).
+
 ## Más información
 
 - Manual: [docs/guia/es.md](docs/guia/es.md)
