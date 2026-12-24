@@ -40,6 +40,7 @@ pub async fn open_chat(app: AppHandle, site: String, name: String, ver: bool) ->
     let label = format!("web-{site}");
     if let Some(w) = app.get_webview_window(&label).filter(|_| ver) {
         let _ = w.center();
+        memoria(&w, false);
         return w.set_focus().map_err(|e| e.to_string());
     }
     let link = name.contains("v=") || name.contains("youtu.be/") || name.contains("/live/");
@@ -70,8 +71,23 @@ pub async fn open_chat(app: AppHandle, site: String, name: String, ver: bool) ->
     apartar(&w);
     w.show().map_err(|e| e.to_string())?;
     apartar(&w);
+    memoria(&w, true);
     Ok(())
 }
+/// Le pide a la página que suelte la memoria que no usa. Sigue leyendo el chat igual.
+#[cfg(windows)]
+fn memoria(w: &tauri::WebviewWindow, poca: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL};
+    use windows_core::Interface;
+    let _ = w.with_webview(move |v| unsafe {
+        // Un WebView2 viejo no lo tiene: queda como estaba.
+        if let Ok(p) = v.controller().CoreWebView2().and_then(|x| x.cast::<ICoreWebView2_19>()) {
+            let _ = p.SetMemoryUsageTargetLevel(if poca { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+        }
+    });
+}
+#[cfg(not(windows))]
+fn memoria(_: &tauri::WebviewWindow, _: bool) {}
 fn apartar(w: &tauri::WebviewWindow) {
     let _ = w.set_position(tauri::PhysicalPosition::new(-6000, 0));
 }
@@ -298,13 +314,13 @@ pub async fn tiktok_vivo(name: String) -> Result<bool, String> {
     let r = async { reqwest::Client::builder().user_agent(AGENTE).timeout(std::time::Duration::from_secs(15)).build()?.get(url).send().await?.error_for_status()?.text().await };
     en_vivo(&r.await.map_err(|e| e.to_string())?).ok_or_else(|| "TikTok no dijo si está en vivo.".into())
 }
-/// TikTok marca con 2 el directo encendido y con 4 el terminado.
+/// TikTok marca con 2 el directo encendido, con 3 el que está en pausa y con 4 el terminado. Con otro número todavía no hay chat que leer.
 fn en_vivo(html: &str) -> Option<bool> {
     let j = html.split_once("id=\"SIGI_STATE\"")?.1.split_once('>')?.1.split_once("</script>")?.0;
     let v: Value = serde_json::from_str(j).ok()?;
     let u = &v["LiveRoom"]["liveRoomUserInfo"];
     let s = u["liveRoom"]["status"].as_i64().or_else(|| u["user"]["status"].as_i64())?;
-    Some(s != 4 && s != 0)
+    Some(s == 2 || s == 3)
 }
 
 /// Busca el directo de un canal de YouTube a partir de su nombre, sin cuenta ni clave.

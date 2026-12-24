@@ -42,13 +42,13 @@
   {#if voces.length}<optgroup label={t('De tu equipo')}>{#each voces as [n, l]}<option value={n}>{n} ({l})</option>{/each}</optgroup>{/if}
   {#if compactas.length}<optgroup label={t('Compactas, ya incluidas')}>{#each compactas as [v, n] (v)}<option value={v}>{n}</option>{/each}</optgroup>{/if}
 </select></label>
-<p class="tenue">{t('Si alguien escribe en otro alfabeto, como árabe, ruso o chino, el bot lo lee con una voz de ese idioma.')}</p>
+<p class="tenue">{t('El bot reconoce el idioma de cada mensaje y lo lee con una voz de ese idioma. Con mensajes muy cortos puede equivocarse.')}</p>
 {#if otras.voces.length && !otras.puestas && !bajando}
   <button class="ancho principal" onclick={bajarNuevas}>{t('Descargar las voces nuevas ({0} MB)', otras.mb)}</button>
   <p class="tenue">{t('Son {0} voces que hablan {1} idiomas. Son gratis y se bajan una sola vez, de Hugging Face. Usan memoria solo mientras hablan.', otras.voces.length, otras.idiomas.length)}</p>
 {:else if otras.puestas}<div class="fila"><span class="crece">{t('Voces nuevas')} <span class="tenue">{otras.mb} MB</span></span><button onclick={borrarNuevas}>{t('Borrar voces')}</button></div>{/if}
 {#if otras.puestas && (!b.voz || b.voz.startsWith('nueva:'))}<p class="tenue">{t('Esta voz la genera una computadora (Supertonic 3). Cuéntalo en tu canal si alguien puede confundirla con una persona.')}</p>{/if}
-<label class="campo">{t('Descargar una voz natural')}<select bind:value={cual} disabled={!!bajando}><option value="">{t('Elige un idioma')}</option>{#each nuevas as [id, n, v] (id)}<option value={id}>{n} ({v.mb} MB)</option>{/each}</select></label>
+<label class="campo">{t('Voces para otros idiomas')}<select bind:value={cual} disabled={!!bajando}><option value="">{t('Elige un idioma')}</option>{#each nuevas as [id, n, v] (id)}<option value={id}>{n} ({v.mb} MB)</option>{/each}</select></label>
 {#if bajando}<progress max="100" value={parte} aria-label={t('Descargando')}></progress><p class="tenue">{t('Descargando')} {parte} %</p>
 {:else if elegida}
   <p class="tenue">{t('Se descarga de Hugging Face. Licencia: {0}.', elegida.licencia)}{#if !propias.motor}{' '}{t('La primera vez suma unos 25 MB del programa que la hace hablar.')}{/if}</p>

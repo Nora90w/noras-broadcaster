@@ -9,7 +9,7 @@ extern "C" {
 /// Segundos de ventaja para conectar antes de que toque salir.
 static constexpr uint64_t LEAD = 5;
 /// Con más atraso que esto se saltan cuadros hasta el próximo clave; con mucho más, también el sonido.
-static constexpr uint64_t LATE = SEC * 3 / 2, LOST = SEC * 8;
+static constexpr uint64_t LATE = SEC * 4, LOST = SEC * 10;
 
 static std::mutex queues_lock;
 static std::map<std::pair<Encoder *, Encoder *>, std::weak_ptr<Queue>> queues;
@@ -283,8 +283,12 @@ private:
 	{
 		Packet p;
 		uint64_t now = now_ns();
-		if (queue->peek(reader, p) && p.came + delay + LATE < now)
-			dropped += queue->seek(reader, now - delay);
+		if (queue->peek(reader, p) && p.came + delay + LATE < now) {
+			// Lo que se juntó mientras conectaba por primera vez no lo esperaba nadie: no cuenta como perdido.
+			int gone = int(queue->seek(reader, now - delay));
+			if (on_air)
+				dropped += gone;
+		}
 	}
 	bool stream(Rtmp &net, bool &aired)
 	{
@@ -293,12 +297,20 @@ private:
 		std::shared_ptr<Block> from;
 		int64_t base = 0;
 		bool skipping = false, sent = false;
+		// Con más retraso, lo que se cambie ahora saldría cuando el internet ya es otro.
+		const bool adapts = delay < 10 * SEC;
+		// Al conectar siempre hay algo esperando. Hasta ponerse al día no dice nada del internet, salvo que tarde demasiado.
+		const uint64_t begun = now_ns();
+		bool even = false;
 		forget();
 		while (!cut_now) {
 			Packet p;
 			if (!queue->peek(reader, p)) {
 				if (ending)
 					break;
+				even = true;
+				if (adapts)
+					video->sending(this, 0);
 				queue->wait(reader, 100);
 				hurry();
 				if (!net.keep())
@@ -321,6 +333,9 @@ private:
 			}
 			uint64_t late = now - due;
 			congestion = float(std::min(1.0, double(late) / LATE));
+			even = even || late < SEC / 4 || now - begun > 8 * SEC;
+			if (adapts && even)
+				video->sending(this, due);
 			if (late > LOST && sent) {
 				dropped += queue->seek(reader, now - delay);
 				skipping = false;
@@ -361,6 +376,7 @@ private:
 			frames_sent += p.video;
 			queue->advance(reader);
 		}
+		video->sending(this, Encoder::GONE);
 		return sent;
 	}
 };

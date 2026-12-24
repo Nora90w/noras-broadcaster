@@ -379,9 +379,11 @@ fn grabar(f: &mut Forma, d: &Value, marcha: bool) {
     let p = en("repeticion", "mb");
     f.campo("Memoria máxima (MB)", numero(r.n("mb"), 32., 16384., 512., move |a, v| p(a, num(v.round()))));
     calidad(f, d, "repeticion", "Calidad del clip", vec![("grabar", t("La de la grabación"), t("Recomendado")), ("igual", t("La del directo"), kbps), ("alta", "QP".into(), t("Más nítida")), ("kbps", t("Tasa de bits propia"), t("Tamaño predecible"))]);
-    // MB que ocupa la repetición con kbps fijos. Con QP depende de la imagen.
-    let q = if r["calidad"] == "grabar" { g } else { r };
-    let k = match q.s("calidad") { "alta" => 0., "kbps" => q.n("bitrate"), _ => d["salida"].n("bitrate") };
+    // MB que ocupa la repetición. Con QP propio depende de la imagen; con la calidad de la grabación en QP, va a unos kbps de media (codificar.rs).
+    let como_grabar = r["calidad"] == "grabar";
+    let q = if como_grabar { g } else { r };
+    let ligera = (d["lienzos"][0].n("w") * d["lienzos"][0].n("h") * d.n("fps") / d.n("fps_den").max(1.) / 1e6 * 225.).clamp(8000., 80000.).round();
+    let k = match q.s("calidad") { "alta" if como_grabar => ligera, "alta" => 0., "kbps" => q.n("bitrate"), _ => d["salida"].n("bitrate") };
     let audio = if g.n("audio") > 0. { g.n("audio") } else { d["salida"].n("audio") };
     let mb = ((k + audio) * r.n("segundos") / 8000.).ceil();
     if k == 0. {
@@ -496,7 +498,7 @@ fn voces(a: &mut App, f: &mut Forma, b: &Value) {
         l.extend(m);
     }
     f.campo("Voz", desplegable(b.s("voz"), l, |a, v| a.ajuste(|d| d["chat"]["bot"]["voz"] = v.into())));
-    f.nota("Si alguien escribe en otro alfabeto, como árabe, ruso o chino, el bot lo lee con una voz de ese idioma.");
+    f.nota("El bot reconoce el idioma de cada mensaje y lo lee con una voz de ese idioma. Con mensajes muy cortos puede equivocarse.");
     let bajando = a.ajustes.bajando.clone();
     let cual = a.ajustes.voz.clone();
     let (cuantas, mb) = (otras.l("voces").len(), como_num(otras.n("mb")));
@@ -510,7 +512,7 @@ fn voces(a: &mut App, f: &mut Forma, b: &Value) {
         f.fila(vec![principal(&tf("Descargar las voces nuevas ({0} MB)", &[&mb]), move |a| bajar_voz(a, "nuevas".into(), primera.clone(), "Voces descargadas. El bot ya las usa."))]);
         f.nota(tf("Son {0} voces que hablan {1} idiomas. Son gratis y se bajan una sola vez, de Hugging Face. Usan memoria solo mientras hablan.", &[&cuantas.to_string(), &otras.l("idiomas").len().to_string()]));
     }
-    f.campo("Descargar una voz natural", desplegable(&cual, nuevas.iter().map(|x| (x.s("id").into(), format!("{} ({} MB)", texto(x), x["mb"]))).collect(), |a, v| a.ajustes.voz = v.into()).no(bajando.is_some()));
+    f.campo("Voces para otros idiomas", desplegable(&cual, nuevas.iter().map(|x| (x.s("id").into(), format!("{} ({} MB)", texto(x), x["mb"]))).collect(), |a, v| a.ajustes.voz = v.into()).no(bajando.is_some()));
     if let Some((_, p)) = bajando {
         f.fila(vec![Celda { num: p / 100.0, ..c("progreso") }]).nota(format!("{} {p:.0} %", t("Descargando")));
     } else if let Some(x) = nuevas.iter().find(|x| x["id"] == cual) {
@@ -524,6 +526,27 @@ fn voces(a: &mut App, f: &mut Forma, b: &Value) {
         let id = x.s("id").to_string();
         f.fila(vec![txt(texto(x)), tenue(format!("{} MB", x["mb"])).ancho(70.0), boton("Borrar voz", move |a| quitar_voz(a, id.clone(), &format!("natural:{id}"))).ancho(96.0)]);
     }
+}
+/// Quien usa el bot sin las voces nuevas oye la de robot y no sabe que hay otras: se le ofrecen una sola vez.
+pub fn ofrecer_voces(a: &mut App) {
+    let chat = &a.doc["chat"];
+    if a.ui("voces_ofrecidas") || !chat["bot"].si("leer") || !chat.l("canales").iter().any(|c| c.si("on")) {
+        return;
+    }
+    a.pedir("voces", json!({}), |a, r| {
+        let Ok(v) = r else { return };
+        let n = &v["nuevas"];
+        let Some(primera) = n.l("voces").first().map(|x| format!("nueva:{}", x.s("id"))) else { return };
+        if n.si("puestas") || a.pregunta.is_some() {
+            return;
+        }
+        a.ajuste(|d| d["interfaz"]["voces_ofrecidas"] = true.into());
+        a.preguntar(&tf("¿Descargar las voces nuevas del bot? Sin ellas lee con una voz de robot. Son gratis y pesan {0} MB.", &[&como_num(n.n("mb"))]), None, vec![], "Descargar voces", move |a, _| {
+            a.avisar("Descargando las voces nuevas. Puedes seguir usando la app.", false);
+            bajar_voz(a, "nuevas".into(), primera.clone(), "Voces descargadas. El bot ya las usa.");
+            None
+        });
+    });
 }
 fn bajar_voz(a: &mut App, id: String, usar: String, dice: &'static str) {
     a.ajustes.bajando = Some((id.clone(), 0.0));

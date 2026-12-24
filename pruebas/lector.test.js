@@ -30,6 +30,23 @@ test('TikTok sin directo lo dice', op, async () => {
   const r = await abrir('https://www.tiktok.com/@nora/live', '<script id="SIGI_STATE" type="application/json">{"LiveRoom":{"liveRoomUserInfo":{"liveRoom":{"status":4}}}}</script>', 7500)
   assert.deepEqual(r.estados, ['cargando', 'fuera'])
 })
+test('TikTok apartado dibuja pocas veces, y al traerlo a la pantalla vuelve a lo normal', op, async () => {
+  const b = await chromium.launch(), p = await b.newPage()
+  try {
+    await p.route('**/*', (q) => q.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title><style>@keyframes g { to { opacity: 0 } } i { animation: g 9s }</style><i>x</i>' }))
+    await p.addInitScript(() => { window.lugar = -6000; Object.defineProperty(window, 'screenX', { get: () => window.lugar }) })
+    await p.addInitScript(lector)
+    await p.goto('https://www.tiktok.com/@nora/live')
+    const contar = () => p.evaluate(() => new Promise((ya) => { let n = 0, si = true; const f = () => { n++; if (si) requestAnimationFrame(f) }; requestAnimationFrame(f); setTimeout(() => { si = false; ya([n, getComputedStyle(document.querySelector('i')).animationPlayState]) }, 1200) }))
+    await p.waitForTimeout(1100)
+    const lejos = await contar()
+    assert.ok(lejos[0] <= 6 && lejos[1] === 'paused', lejos.join())
+    await p.evaluate(() => { window.lugar = 100 })
+    await p.waitForTimeout(1100)
+    const cerca = await contar()
+    assert.ok(cerca[0] > 15 && cerca[1] === 'running', cerca.join())
+  } finally { await b.close() }
+})
 test('una verificación no se confunde con estar conectado', op, async () => {
   const r = await abrir('https://www.tiktok.com/@nora/live', '<div class="captcha-box" style="width:300px;height:300px">x</div>', 5500)
   assert.deepEqual(r.estados, ['cargando', 'verifica'])

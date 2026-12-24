@@ -425,6 +425,7 @@ impl App {
         if self.ui("buscar_version") {
             self.pedir("buscar_version", json!({}), |a, r| a.nueva = r.ok().filter(Value::is_object));
         }
+        crate::ajustes::ofrecer_voces(self);
         if self.ui("ver_estadisticas") && self.oculto("estadisticas") {
             self.ver_panel("estadisticas", true);
         }

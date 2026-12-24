@@ -2,7 +2,8 @@
 // La ventana de adornos, si hace falta, solo muestra lo que este centro avisa (vista.svelte.js).
 import { twitch } from './twitch.js'
 import { kick } from './kick.js'
-import { decir, callar, lasVoces, alCambiarVoces } from '../nucleo/voz.js'
+import { decir, callar, lasVoces, alCambiarVoces, enQueIdioma } from '../nucleo/voz.js'
+import { agregados } from '../nucleo/idiomas.js'
 import { makeFilter, paraLeer } from './filtro.js'
 import { nuevaEncuesta, votar, participar, ganador, comando, rango } from './reglas.js'
 const { invoke } = window.__TAURI__.core
@@ -72,9 +73,9 @@ function conectar() {
 function soltar(s) { dejar[s].fin(); delete dejar[s]; delete c.conexiones[s]; contar() }
 /** Lee el chat desde la página oficial, abierta fuera de la vista. Si el directo no empieza, vuelve a mirar cada minuto. */
 function porPagina(s, yo) {
-  let vivo = true, reloj, fallos = 0
+  let vivo = true, reloj, fallos = 0, enVano = 0
   const cerrar = () => invoke('close_chat', { site: s })
-  const luego = () => { clearTimeout(reloj); reloj = setTimeout(probar, 60000) }
+  const luego = (ms = 60000) => { clearTimeout(reloj); reloj = setTimeout(probar, ms) }
   const probar = async () => {
     if (!vivo) return
     yo.estado(c.conexiones[s] === DICE.fuera ? DICE.fuera : 'Conectando')
@@ -92,7 +93,9 @@ function porPagina(s, yo) {
     yo.estado(DICE[e] ?? DICE.nada)
     clearTimeout(reloj)
     // Sin directo no hace falta tener la página abierta gastando memoria.
-    if (e === 'fuera' || e === 'apagado') { invoke('close_chat', { site: s, oculta: true }); luego() }
+    // Cada vez que se abre para nada se espera más, hasta 5 minutos: abrirla cuesta memoria y procesador.
+    if (e === 'fuera' || e === 'apagado') { invoke('close_chat', { site: s, oculta: true }); luego(Math.min(300000, 60000 * 2 ** enVano++)) }
+    if (e === 'listo') enVano = 0
   }
   yo.fin = () => { vivo = false; clearTimeout(reloj); clearInterval(yo.vigia); cerrar() }
   // En YouTube cada directo tiene su propio chat: si empieza otro, se pasa a ese.
@@ -126,8 +129,8 @@ function recibir(m) {
   const k = comando(c.chat?.comandos ?? [], m, usos)
   if (k && !oculto) ejecutar(k)
   if (b.leer && (rango(m) >= ({ subs: 1, mods: 2 }[b.quien] ?? 0) || m.from === 'TikTok')) {
-    const s = paraLeer(m, { max: b.max, names: b.decir !== false, ignore: lista(b.ignorar), insultos: b.insultos, emojis: b.emojis, ordenes: b.ordenes }, malo)
-    if (s) hablar(s.texto, m.from, s.cuerpo)
+    const s = paraLeer(m, { max: b.max, names: b.decir !== false, ignore: lista(b.ignorar), insultos: b.insultos, emojis: b.emojis, ordenes: b.ordenes, idioma: (t) => enQueIdioma(t, b), agregados }, malo)
+    if (s) hablar(s.texto, m.from, s.cuerpo, s.id)
   }
 }
 function ejecutar(k) {
@@ -140,7 +143,7 @@ export function suceso(e) {
   if (bot().leer && bot().eventos) hablar(`${e.user} ${e.texto}`, e.from)
 }
 
-export function hablar(t, sitio, cuerpo) { decir(t, bot(), (e) => emit('motor', { ev: 'error', texto: `El bot no pudo hablar: ${e}` }), sitio, cuerpo) }
+export function hablar(t, sitio, cuerpo, id) { decir(t, bot(), (e) => emit('motor', { ev: 'error', texto: `El bot no pudo hablar: ${e}` }), sitio, cuerpo, id) }
 const ordenes = {
   estado: () => { contar(); emit('mensajes', copia(c.mensajes.slice(-200))) },
   voz: ({ texto }) => hablar(texto || 'Hola, soy el bot de Nora'),

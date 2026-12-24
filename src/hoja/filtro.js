@@ -65,7 +65,8 @@ export function nombreLeible(user, cuerpo, bad) {
 /** Un mensaje que era solo una imagen o un sticker llega así desde el lector. */
 export const STICKER = '(sticker)'
 /**
- * Lo que leerá el bot, { texto, cuerpo }, o null si no debe leerlo. El idioma se decide por el cuerpo, no por el nombre.
+ * Lo que leerá el bot, { texto, cuerpo, id }, o null si no debe leerlo. El idioma (`id`) se decide por el cuerpo, no por el nombre.
+ * `o.idioma(texto)` dice cuál es y `o.agregados(id)` da las palabras que se agregan en ese idioma.
  * `insultos`: «quitar» lee el resto, «saltar» no lee el mensaje, «leer» lo lee entero.
  */
 export function paraLeer(m, o, bad) {
@@ -84,13 +85,14 @@ export function paraLeer(m, o, bad) {
     .trim()
   const max = o.max ?? 180
   let cuerpo = clean.length > max ? clean.slice(0, max).replace(/\s\S*$/, '') : clean
-  const nombre = nombreLeible(m.user, cuerpo, limpio) || o.alguien || 'Alguien'
-  if (!/[\p{L}\p{N}]/u.test(cuerpo)) {
+  const solo = !/[\p{L}\p{N}]/u.test(cuerpo), id = o.idioma?.(solo ? '' : cuerpo)
+  const { dice = 'dice', alguien = 'Alguien', mando = 'mandó un emoji' } = o.agregados?.(id) ?? {}
+  const nombre = nombreLeible(m.user, cuerpo, limpio) || alguien
+  if (solo) {
     // Solo emojis: se avisa quién escribió, que es lo que se puede decir.
     ADORNOS.lastIndex = 0
     if (!o.emojis || !(sticker || ADORNOS.test(t))) return null
-    cuerpo = o.mando || 'mandó un emoji'
-    return { texto: `${nombre} ${cuerpo}`, cuerpo }
+    return { texto: `${nombre} ${mando}`, cuerpo: mando, id }
   }
-  return { texto: o.names ? `${nombre} ${o.dice || 'dice'}: ${cuerpo}` : cuerpo, cuerpo }
+  return { texto: o.names ? `${nombre}${dice && ' ' + dice}: ${cuerpo}` : cuerpo, cuerpo, id }
 }

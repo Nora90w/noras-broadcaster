@@ -57,7 +57,7 @@ TikTok ma czat tylko podczas transmisji. Aplikacja co minutę sprawdza, czy już
 - {Naturales}: więcej głosów, pobieranych pojedynczo.
 - {De tu equipo}: te, które system już ma.
 - {Compactas, ya incluidas}: mówią w ponad 100 językach, ale brzmią jak robot.
-- {Automática} używa najlepszego, jaki masz w języku aplikacji.
+- {Automática} czyta każdą wiadomość najlepszym głosem, jaki masz w tym języku.
 
 Głosy generuje komputer. Powiedz o tym na kanale, jeśli ktoś mógłby je wziąć za człowieka.
 

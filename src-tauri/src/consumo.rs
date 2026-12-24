@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 /// Un proceso de la app: tiempo de procesador gastado, en segundos, y memoria en bytes.
 struct Uso {
     motor: bool,
+    web: bool,
     segundos: f64,
     memoria: u64,
 }
@@ -36,7 +37,7 @@ fn propios() -> HashMap<u32, Uso> {
         let (pid, padre) = (dato(80) as u32, dato(88) as u32);
         let (largo, letras) = ((dato(56) & 0xffff) as usize / 2, dato(64) as *const u16);
         let nombre = if letras.is_null() { String::new() } else { String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(letras, largo) }) };
-        usos.insert(pid, Uso { motor: es_motor(&nombre), segundos: (dato(40) + dato(48)) as f64 / 1e7, memoria: dato(8) });
+        usos.insert(pid, Uso { motor: es_motor(&nombre), web: es_web(&nombre), segundos: (dato(40) + dato(48)) as f64 / 1e7, memoria: dato(8) });
         todos.insert(pid, (padre, nombre));
         match dato(0) as u32 as usize {
             0 => break,
@@ -66,12 +67,16 @@ fn propios() -> HashMap<u32, Uso> {
         .map(|pid| {
             let t = leer(pid, "smaps_rollup").unwrap_or_default();
             let kb: u64 = t.lines().filter(|l| l.starts_with("Private_")).filter_map(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()).sum();
-            (pid, Uso { motor: es_motor(&todos[&pid].1), segundos: todos[&pid].2, memoria: kb * 1024 })
+            (pid, Uso { motor: es_motor(&todos[&pid].1), web: es_web(&todos[&pid].1), segundos: todos[&pid].2, memoria: kb * 1024 })
         })
         .collect()
 }
 fn es_motor(nombre: &str) -> bool {
     nombre.starts_with("nora-motor") || nombre.starts_with("nora-nucleo")
+}
+/// Las páginas: los adornos web y el chat de TikTok o YouTube.
+fn es_web(nombre: &str) -> bool {
+    nombre.starts_with("msedgewebview2") || nombre.starts_with("WebKit")
 }
 /// La app y todo lo que abrió: la ventana, el motor y las partes del navegador.
 fn familia(todos: &HashMap<u32, (u32, String)>, yo: u32) -> HashSet<u32> {
@@ -102,15 +107,18 @@ impl Medidor {
         self.sistema.refresh_memory();
         let (p, ahora) = (propios(), Instant::now());
         let nucleos = self.sistema.cpus().len().max(1) as f64;
-        let otros = || p.iter().filter(|x| !x.1.motor);
-        let cpu = self.antes.as_ref().map_or(0.0, |(t, a)| {
-            let gastado: f64 = otros().filter_map(|(pid, u)| Some((u.segundos - a.get(pid)?).max(0.0))).sum();
-            gastado / ahora.duration_since(*t).as_secs_f64().max(0.001) / nucleos * 100.0
-        });
-        let ram = otros().map(|x| x.1.memoria).sum::<u64>() as f64 / 1048576.0;
+        let sumar = |cual: fn(&Uso) -> bool| {
+            let cuales = || p.iter().filter(|x| cual(x.1));
+            let cpu = self.antes.as_ref().map_or(0.0, |(t, a)| {
+                let gastado: f64 = cuales().filter_map(|(pid, u)| Some((u.segundos - a.get(pid)?).max(0.0))).sum();
+                gastado / ahora.duration_since(*t).as_secs_f64().max(0.001) / nucleos * 100.0
+            });
+            (cpu, cuales().map(|x| x.1.memoria).sum::<u64>() as f64 / 1048576.0)
+        };
+        let ((cpu, ram), (cpu_web, ram_web)) = (sumar(|u| !u.motor), sumar(|u| u.web));
         self.antes = Some((ahora, p.iter().map(|(k, u)| (*k, u.segundos)).collect()));
         let s = &self.sistema;
-        (json!({ "cpu_app": cpu, "ram_app": ram, "cpu": s.global_cpu_usage(), "ram": s.used_memory() as f64 / 1048576.0, "ram_total": s.total_memory() as f64 / 1048576.0 }), p.into_keys().collect())
+        (json!({ "cpu_app": cpu, "ram_app": ram, "cpu_web": cpu_web, "ram_web": ram_web, "cpu": s.global_cpu_usage(), "ram": s.used_memory() as f64 / 1048576.0, "ram_total": s.total_memory() as f64 / 1048576.0 }), p.into_keys().collect())
     }
 }
 
@@ -131,7 +139,7 @@ pub fn equipo(carpeta: &str) -> Value {
 static ULTIMO: Mutex<Value> = Mutex::new(Value::Null);
 const CADA: Duration = Duration::from_secs(5);
 const GUARDA: usize = 40;
-const COLUMNAS: [&str; 14] = ["segundo", "grafica_c", "grafica_%", "codificador_%", "vram_mb", "procesador_%", "ram_equipo_mb", "app_procesador_%", "app_ram_mb", "fps", "ms", "cuadros", "atrasados", "saltados"];
+const COLUMNAS: [&str; 21] = ["segundo", "grafica_c", "grafica_%", "codificador_%", "vram_mb", "procesador_%", "ram_equipo_mb", "app_procesador_%", "app_ram_mb", "fps", "ms", "cuadros", "atrasados", "saltados", "motor_procesador_%", "motor_ram_mb", "web_procesador_%", "web_ram_mb", "kbps", "perdidos", "congestion_%"];
 
 /// Anota el consumo mientras se graba o se transmite. Uno solo a la vez: un directo con grabación es un mismo registro.
 pub fn anotar(e: Arc<Estudio>) {
@@ -184,7 +192,9 @@ type Fila = [Option<f64>; COLUMNAS.len()];
 fn fila(seg: f64, equipo: &Value, g: &Value, motor: &Value) -> Fila {
     let suma = |k: &str, j: &str| Some(motor[k].as_f64().unwrap_or(0.0) + equipo[j].as_f64().unwrap_or(0.0));
     let (n, q, d) = (|k: &str| equipo[k].as_f64(), |k: &str| g[k].as_f64(), |k: &str| motor[k].as_f64());
-    [Some(seg), q("temp"), q("total"), q("video"), q("vram"), n("cpu"), n("ram"), suma("cpu", "cpu_app"), suma("ram", "ram_app"), d("fps"), d("ms"), d("cuadros"), d("atrasados"), d("saltados")]
+    // Lo que sube, sumando los directos, y el que peor va.
+    let red = |k: &'static str| motor["salidas"].as_array().into_iter().flatten().filter(|x| x["salida"].as_str().is_some_and(|x| x.starts_with("directo:"))).filter_map(move |x| x[k].as_f64());
+    [Some(seg), q("temp"), q("total"), q("video"), q("vram"), n("cpu"), n("ram"), suma("cpu", "cpu_app"), suma("ram", "ram_app"), d("fps"), d("ms"), d("cuadros"), d("atrasados"), d("saltados"), d("cpu"), d("ram"), n("cpu_web"), n("ram_web"), Some(red("kbps").sum()), Some(red("perdidos").sum()), Some(red("congestion").fold(0.0, f64::max) * 100.0)]
 }
 /// Lo más alto y lo habitual de un registro.
 fn resumir(filas: &[Fila]) -> Value {
@@ -215,6 +225,8 @@ mod tests {
         let b = fila(10.0, &json!({ "cpu_app": 3.0, "ram_app": 120.0 }), &json!({ "temp": 70.0, "total": 90.0 }), &m);
         let r = resumir(&[a, b]);
         assert_eq!((&r["temp_max"], &r["temp"], &r["grafica"], &r["cpu"], &r["ram"]), (&json!(70.0), &json!(65.0), &json!(70.0), &json!(4.0), &json!(320.0)));
+        let red = json!({ "salidas": [{ "salida": "directo:a", "kbps": 6000, "perdidos": 2, "congestion": 0.5 }, { "salida": "directo:b", "kbps": 4000 }, { "salida": "grabar:h:mkv", "kbps": 40000 }] });
+        assert_eq!(fila(5.0, &Value::Null, &Value::Null, &red)[18..], [Some(10_000.0), Some(2.0), Some(50.0)]);
         assert!(resumir(&[fila(5.0, &Value::Null, &Value::Null, &m)])["temp_max"].is_null());
         assert!(resumir(&[]).is_null());
     }

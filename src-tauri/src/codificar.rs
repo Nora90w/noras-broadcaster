@@ -9,6 +9,14 @@ pub enum Calidad {
     Directo,
     Qp(i64),
     Kbps(f64),
+    /// Para la repetición sola: kbps de media que suben cuando la imagen se mueve mucho. Todo queda en la RAM, así que pesa menos que con QP.
+    Ligera(f64),
+}
+impl Calidad {
+    /// `puntos`: millones de puntos por segundo del lienzo. En 1080p60 da 28 Mbps: con menos, los clips de Fortnite pierden nitidez (docs/PRUEBAS.md).
+    pub fn ligera(puntos: f64) -> Self {
+        Calidad::Ligera((puntos * 225.0).clamp(8_000.0, 80_000.0).round())
+    }
 }
 /// Primero los de la tarjeta gráfica, que casi no gastan procesador.
 fn orden(codec: &str) -> &'static [&'static str] {
@@ -36,7 +44,7 @@ pub fn video(salida: &Value, tipos: &Value, aparte: Calidad, puntos: f64) -> Val
     let mut por_tipo = Map::new();
     for t in &lista {
         let clave = salida["clave_seg"].as_f64().unwrap_or(2.0);
-        let mut a = ajustes(t, if let Calidad::Kbps(k) = aparte { k } else { kbps }, calidad, clave);
+        let mut a = ajustes(t, if let Calidad::Kbps(k) | Calidad::Ligera(k) = aparte { k } else { kbps }, calidad, clave);
         // Lo que la persona cambió a mano en las opciones avanzadas del directo manda, pero solo en el directo.
         if let (Calidad::Directo, Some(a), Some(b)) = (aparte, a.as_object_mut(), salida["avanzado"][*t].as_object()) {
             a.extend(b.clone());
@@ -47,6 +55,14 @@ pub fn video(salida: &Value, tipos: &Value, aparte: Calidad, puntos: f64) -> Val
             // fps o lienzos se baja, para que también alcance para el directo y la repetición.
             a["preset"] = (if puntos <= 130.0 { "p5" } else if puntos <= 390.0 { "p4" } else if puntos <= 1100.0 { "p2" } else { "p1" }).into();
             a["bf"] = 2.into();
+        }
+        if let Calidad::Ligera(k) = aparte {
+            a["rate_control"] = "VBR".into();
+            a["max_bitrate"] = (k * 1.5).round().into();
+            if t.starts_with("obs_nvenc") {
+                // Ocupa menos de la mitad que p5: la tarjeta ya va con el directo y el juego.
+                a["preset"] = (if puntos <= 1100.0 { "p2" } else { "p1" }).into();
+            }
         }
         if let Calidad::Qp(q) = aparte {
             let (modo, clave) = if *t == "obs_x264" { ("CRF", "crf") } else if t.contains("vaapi") { ("CQP", "qp") } else { ("CQP", "cqp") };
@@ -171,6 +187,9 @@ mod tests {
         let k = video(&json!({ "bitrate": 6000 }), &t, Calidad::Kbps(30000.0), 600.0);
         let k = &k["por_tipo"]["obs_nvenc_h264_tex"];
         assert_eq!((&k["rate_control"], &k["bitrate"], &k["preset"]), (&json!("CBR"), &json!(30000), &json!("p2")));
+        let l = video(&json!({ "bitrate": 6000 }), &t, Calidad::ligera(1920.0 * 1080.0 * 60.0 / 1e6), 124.0);
+        let l = &l["por_tipo"]["obs_nvenc_h264_tex"];
+        assert_eq!((&l["rate_control"], &l["bitrate"], &l["max_bitrate"], &l["preset"]), (&json!("VBR"), &json!(27994), &json!(41991.0), &json!("p2")));
         assert_eq!(sonido(&json!({ "audio": 160 }), &json!({ "audio_tipo": "opus", "audio": 256 }), "mkv", 3), json!({ "tipo": "ffmpeg_opus", "bitrate": 256.0, "pistas": 3 }));
         assert_eq!(sonido(&json!({ "audio": 160 }), &json!({ "audio_tipo": "opus" }), "ts", 1)["tipo"], "ffmpeg_aac");
         assert_eq!(video(&json!({ "codec": "av1" }), &t, Calidad::Directo, 124.0)["tipo"], "obs_x264");

@@ -96,6 +96,11 @@ fn servidor(url: &str) -> String {
     }
 }
 
+/// Millones de puntos por segundo de esos lienzos.
+fn puntos(doc: &Value, cuales: impl Fn(&Value) -> bool) -> f64 {
+    let fps = n(doc, "fps", 60.0) / n(doc, "fps_den", 1.0).max(1.0);
+    list(doc, "lienzos").filter(|c| cuales(c)).map(|c| n(c, "w", 1920.0) * n(c, "h", 1080.0)).sum::<f64>() * fps / 1e6
+}
 /// Calidad propia de la grabación o de la repetición.
 fn calidad(g: &Value) -> Calidad {
     match s(g, "calidad") {
@@ -303,9 +308,7 @@ impl Estudio {
         if let Some(k) = kbps.or(c["bitrate"].as_f64()).filter(|k| *k > 0.0) {
             salida["bitrate"] = k.into();
         }
-        let puntos: f64 = list(doc, "lienzos").map(|c| n(c, "w", 1920.0) * n(c, "h", 1080.0)).sum();
-        let fps = n(doc, "fps", 60.0) / n(doc, "fps_den", 1.0).max(1.0);
-        let mut v = codificar::video(&salida, &self.tipos.lock().unwrap(), aparte, puntos * fps / 1e6);
+        let mut v = codificar::video(&salida, &self.tipos.lock().unwrap(), aparte, puntos(doc, |c| c["on"] != false));
         for k in ["w", "h"] {
             if let Some(x) = c["salida"][k].as_f64().filter(|x| *x > 0.0) {
                 v[k] = x.into();
@@ -387,16 +390,20 @@ impl Estudio {
         let seg = n(&doc["repeticion"], "segundos", 30.0).clamp(5.0, 1200.0);
         let r = &doc["repeticion"];
         // De fábrica usa la calidad de la grabación; también puede tener la suya.
-        let modo = if s(r, "calidad").is_empty() || s(r, "calidad") == "grabar" { calidad(g) } else { calidad(r) };
+        let como_grabar = ["", "grabar"].contains(&s(r, "calidad"));
+        let modo = if como_grabar { calidad(g) } else { calidad(r) };
         // Se guarda en la RAM: el tope evita que crezca más de lo previsto. Si se llena antes, el clip sale más corto.
         let mb = n(r, "mb", 512.0).clamp(32.0, 16_384.0);
         let l = s(&doc["lienzos"][0], "id");
+        // Si ya se graba, comparte ese video y la tarjeta no trabaja de más. Si no hay grabación, el QP llenaría la RAM: va más ligera.
+        let grabando = self.salidas.lock().unwrap().iter().find(|(k, _)| k.starts_with(&format!("grabar:{l}:"))).map(|(_, v)| v.1["video"].clone()).filter(|_| como_grabar);
+        let video = grabando.unwrap_or_else(|| self.orden_video(doc, l, if let (true, Calidad::Qp(_)) = (como_grabar, modo) { Calidad::ligera(puntos(doc, |c| c["id"] == l)) } else { modo }, None));
         let (formato, despues) = formatos_clip(r);
         // El sonido tiene que servir en todos los envoltorios pedidos.
         let sonido = despues.iter().map(String::as_str).find(|f| ["mov", "ts", "flv"].contains(f)).unwrap_or(&formato);
         self.iniciar(json!({
             "salida": format!("repeticion:{l}"), "lienzo": l, "clase": "repeticion", "carpeta": self.carpeta(doc)?, "segundos": seg, "mb": mb, "formato": formato,
-            "video": self.orden_video(doc, l, modo, None), "sonido": codificar::sonido(&doc["salida"], g, sonido, 1),
+            "video": video, "sonido": codificar::sonido(&doc["salida"], g, sonido, 1),
         }))
     }
     /// Con retraso, detener deja salir lo que falta. `ya` lo descarta y corta en el momento.

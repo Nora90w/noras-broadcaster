@@ -1,6 +1,6 @@
 {
   "name": "noras-broadcaster",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "",
   "scripts": {
     "build": "node docs/manual.js && vite build -c vite.cerebro.js && vite build",

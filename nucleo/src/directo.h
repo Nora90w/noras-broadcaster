@@ -10,6 +10,8 @@ public:
 	virtual ~Direct() = default;
 	/// Entra un cuadro NV12: con Intel, de la RAM; con NVIDIA, una textura de la tarjeta. Salen cero o más paquetes, con `pts` y `dts` contados en cuadros.
 	virtual bool encode(const AVFrame &f, int64_t index, bool key, std::vector<std::shared_ptr<AVPacket>> &out) = 0;
+	/// Cambia los kbps sin cortar el video: `share` es la parte de lo pedido, hasta 1. Falso si no se puede.
+	virtual bool rate(double) { return false; }
 	std::vector<uint8_t> extra; // encabezados que piden los archivos y los servidores
 };
 /// `codec`: h264, hevc o av1. `fps`/`den`: cuadros por segundo, ya divididos.

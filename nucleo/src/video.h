@@ -21,6 +21,7 @@ public:
 	void push(const Frame &f, uint64_t ts);
 	bool open(Canvas &c, const Str &kind, int w, int h, int divide, const json &settings, Str &why);
 	std::atomic<uint64_t> count{0};
+	void sending(const void *who, uint64_t due) override;
 
 private:
 	void run();
@@ -39,6 +40,20 @@ private:
 	AVBufferRef *vaapi = nullptr;
 	std::unique_ptr<Direct> direct;
 	void hand(const std::shared_ptr<AVPacket> &p);
+	/// Si a los envíos no les alcanza el internet, baja los kbps; cuando se recupera, los sube de a poco.
+	void adapt();
+	bool rate(double part);
+	std::mutex sends_lock;
+	struct Send {
+		uint64_t due = 0;
+		double late[2] = {}; // hace medio segundo y hace uno
+	};
+	std::map<const void *, Send> sends;
+	int strain = 0;
+	bool adapts = false;
+	double share = 1;
+	int64_t full = 0, full_top = 0, full_buffer = 0;
+	uint64_t looked = 0, changed = 0, raised = 0, calm = 0, patience = 10 * SEC, told = 0;
 };
 std::shared_ptr<FeedBase> feed_for(Canvas &c, int w, int h, bool card);
 AVBufferRef *card_frames(const FeedBase &f);

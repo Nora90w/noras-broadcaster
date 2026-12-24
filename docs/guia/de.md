@@ -57,7 +57,7 @@ TikTok hat nur während eines Livestreams einen Chat. Die App prüft jede Minute
 - {Naturales}: weitere Stimmen, die du einzeln herunterlädst.
 - {De tu equipo}: die, die dein System schon hat.
 - {Compactas, ya incluidas}: sprechen über 100 Sprachen, klingen aber nach Roboter.
-- {Automática} nimmt die beste, die du in der Sprache der App hast.
+- {Automática} liest jede Nachricht mit der besten Stimme vor, die du in dieser Sprache hast.
 
 Die Stimmen erzeugt ein Computer. Sag es auf deinem Kanal, wenn jemand sie für einen Menschen halten könnte.
 

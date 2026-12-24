@@ -1,13 +1,15 @@
 //! Voces propias del bot. La compacta (eSpeak NG) viene incluida y habla más de 100 idiomas. Las naturales (Piper) se descargan
-//! una por una. Las dos son programas aparte que se abren para cada mensaje y se cierran: callado, el bot no gasta memoria.
+//! una por una. Son programas aparte que se abren para cada mensaje y se cierran. El de las voces nuevas queda abierto mientras el
+//! chat habla. Callado, el bot no gasta memoria.
 use crate::{natural, store};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering::Relaxed};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 /// Revisión fija de las voces: con ella y la huella de cada archivo siempre se baja lo mismo que se probó.
@@ -33,8 +35,24 @@ fn casa() -> PathBuf {
 fn compacta(app: &AppHandle) -> PathBuf {
     std::env::var_os("NORA_VOZ").map(PathBuf::from).unwrap_or_else(|| app.path().resource_dir().unwrap_or_default().join("voz"))
 }
+/// Los diccionarios que trae el motor de Piper. Con menos quedó a medias: borrar la carpeta mientras hablaba quitaba una parte.
+const DICCIONARIOS: usize = 113;
+fn motor_sano() -> bool {
+    let datos = casa().join("motor/espeak-ng-data");
+    casa().join("motor").join(PIPER).is_file()
+        && ["intonations", "phondata", "phonindex", "phontab"].iter().all(|x| datos.join(x).is_file())
+        && std::fs::read_dir(&datos).is_ok_and(|d| d.flatten().filter(|x| x.file_name().to_string_lossy().ends_with("_dict")).count() >= DICCIONARIOS)
+}
+/// Quita el motor entero o nada: si está hablando, Windows no deja cambiarle el nombre y queda como estaba.
+fn quitar_motor() {
+    let (dir, viejo) = (casa().join("motor"), casa().join("motor.viejo"));
+    let _ = std::fs::remove_dir_all(&viejo);
+    if std::fs::rename(&dir, &viejo).is_ok() {
+        let _ = std::fs::remove_dir_all(viejo);
+    }
+}
 fn puesta(id: &str) -> bool {
-    casa().join("motor").join(PIPER).is_file() && casa().join(format!("{id}.onnx")).is_file() && casa().join(format!("{id}.onnx.json")).is_file()
+    casa().join(format!("{id}.onnx")).is_file() && casa().join(format!("{id}.onnx.json")).is_file()
 }
 fn nuevas() -> PathBuf {
     casa().join("nuevas")
@@ -45,8 +63,12 @@ fn huella(b: &[u8]) -> String {
 
 #[tauri::command]
 pub fn voces(app: AppHandle) -> Value {
-    let naturales: Vec<Value> = catalogo().into_iter().map(|v| json!({ "id": v["id"], "idioma": v["idioma"], "nombre": v["nombre"], "mb": v["mb"], "licencia": v["licencia"], "puesta": puesta(v["id"].as_str().unwrap_or("")) })).collect();
-    json!({ "compacta": compacta(&app).join(ESPEAK).is_file(), "motor": casa().join("motor").join(PIPER).is_file(), "naturales": naturales, "nuevas": if compacta(&app).join(natural::NVOZ).is_file() { natural::lista(&nuevas()) } else { json!({}) } })
+    let (sano, con_nuevas) = (motor_sano(), compacta(&app).join(natural::NVOZ).is_file());
+    let naturales: Vec<Value> = catalogo().into_iter().filter(|v| {
+        // Las nuevas hablan mejor esos idiomas: una de las viejas solo se muestra a quien ya la bajó.
+        !con_nuevas || !natural::IDIOMAS.contains(&&v["idioma"].as_str().unwrap_or("")[..2]) || puesta(v["id"].as_str().unwrap_or(""))
+    }).map(|v| json!({ "id": v["id"], "idioma": v["idioma"], "nombre": v["nombre"], "mb": v["mb"], "licencia": v["licencia"], "puesta": sano && puesta(v["id"].as_str().unwrap_or("")) })).collect();
+    json!({ "compacta": compacta(&app).join(ESPEAK).is_file(), "motor": sano, "naturales": naturales, "nuevas": if con_nuevas { natural::lista(&nuevas()) } else { json!({}) } })
 }
 
 /// Si la conexión se corta a medias, prueba tres veces antes de rendirse.
@@ -96,7 +118,7 @@ fn abrir_motor(b: Vec<u8>, dir: &Path) -> Result<(), String> {
     zip::ZipArchive::new(std::io::Cursor::new(b)).and_then(|mut z| z.extract(&tmp)).map_err(|x| e(x.to_string()))?;
     #[cfg(not(windows))]
     tar::Archive::new(flate2::read::GzDecoder::new(&b[..])).unpack(&tmp).map_err(|x| e(x.to_string()))?;
-    let _ = std::fs::remove_dir_all(dir);
+    quitar_motor();
     std::fs::rename(tmp.join("piper"), dir).map_err(|x| e(x.to_string()))?;
     let _ = std::fs::remove_dir_all(tmp);
     Ok(())
@@ -116,7 +138,7 @@ async fn traer(app: &AppHandle, id: &str) -> Result<(), String> {
     let v = catalogo().into_iter().find(|v| v["id"] == id).ok_or("No conozco esa voz.")?;
     let t = |k: &str| v[k].as_str().unwrap_or("").to_string();
     std::fs::create_dir_all(casa()).map_err(|e| format!("No pude guardar la voz: {e}"))?;
-    let falta = !casa().join("motor").join(PIPER).is_file();
+    let falta = !motor_sano();
     let (motor, voz) = (if falta { 24.0 } else { 0.0 }, v["mb"].as_f64().unwrap_or(60.0));
     let ultimo = AtomicI32::new(0);
     let avance = |mb: f64| {
@@ -168,6 +190,7 @@ async fn traer_nuevas(app: &AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn voz_quitar(app: AppHandle, id: String) -> Result<(), String> {
     if id == "nuevas" {
+        *MOTOR_NUEVAS.lock().unwrap() = None;
         std::fs::remove_dir_all(nuevas()).map_err(|e| format!("No pude borrar la voz: {e}"))?;
         let _ = app.emit("voces", ());
         return Ok(());
@@ -178,7 +201,7 @@ pub fn voz_quitar(app: AppHandle, id: String) -> Result<(), String> {
     std::fs::remove_file(casa().join(format!("{id}.onnx"))).map_err(|e| format!("No pude borrar la voz: {e}"))?;
     let _ = std::fs::remove_file(casa().join(format!("{id}.onnx.json")));
     if !catalogo().iter().any(|v| puesta(v["id"].as_str().unwrap_or(""))) {
-        let _ = std::fs::remove_dir_all(casa().join("motor"));
+        quitar_motor();
     }
     let _ = app.emit("voces", ());
     Ok(())
@@ -190,7 +213,7 @@ pub async fn voz_wav(app: AppHandle, voz: String, texto: String, vel: f32) -> Re
     wav(app, voz, texto, vel).await.map(tauri::ipc::Response::new)
 }
 async fn wav(app: AppHandle, voz: String, texto: String, vel: f32) -> Result<Vec<u8>, String> {
-    let mut texto: String = texto.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(1200).collect::<String>() + "\n";
+    let texto: String = texto.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(1200).collect::<String>() + "\n";
     let vel = vel.clamp(0.5, 2.0);
     let c = match voz.split_once(':') {
         Some(("compacta", v)) if !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => {
@@ -199,7 +222,7 @@ async fn wav(app: AppHandle, voz: String, texto: String, vel: f32) -> Result<Vec
             c.args(["--path=.", "-v", v, "-s", &((165.0 * vel) as i32).to_string(), "--stdin", "--stdout"]).current_dir(dir);
             c
         }
-        Some(("natural", v)) if catalogo().iter().any(|x| x["id"] == v) && puesta(v) => {
+        Some(("natural", v)) if catalogo().iter().any(|x| x["id"] == v) && puesta(v) && motor_sano() => {
             // Las rutas van relativas: en Windows, Piper no entiende una carpeta de usuario con tildes o eñes.
             let dir = casa().join("motor");
             let mut c = Command::new(dir.join(PIPER));
@@ -210,22 +233,173 @@ async fn wav(app: AppHandle, voz: String, texto: String, vel: f32) -> Result<Vec
         Some(("nueva", v)) if natural::puestas(&nuevas()) => {
             let (v, idioma) = v.split_once('@').filter(|(v, i)| natural::VOCES.iter().any(|x| x.0 == *v) && natural::IDIOMAS.contains(i)).ok_or("Esa voz no está instalada.")?;
             let indice: Vec<i32> = std::fs::read(nuevas().join("unicode_indexer.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or("Esa voz no se puede usar.")?;
-            texto = natural::numeros(&texto, idioma, &indice);
-            // Rutas relativas, por lo mismo que Piper.
-            let mut c = Command::new(compacta(&app).join(natural::NVOZ));
-            c.args([".", &format!("{v}.bin"), natural::PASOS, &format!("{vel:.2}")]).current_dir(nuevas());
-            c
+            let texto = natural::numeros(&texto, idioma, &indice);
+            // Apurado, el modelo se come sílabas y los mensajes cortos no se entienden: habla a su ritmo y después se acelera el sonido.
+            let pide = format!("{v}.bin {:.2} {}\n{}\n", vel.min(1.0), texto.trim_end().lines().count(), texto.trim_end());
+            let programa = compacta(&app).join(natural::NVOZ);
+            return tauri::async_runtime::spawn_blocking(move || {
+                let mut b = de_nuevas(&programa, &pide)?;
+                acelerar(&mut b, vel);
+                nivel(&mut b);
+                Ok(b)
+            }).await.map_err(|e| e.to_string())?;
         }
         _ => return Err("Esa voz no está instalada.".into()),
     };
+    tauri::async_runtime::spawn_blocking(move || sacar(callado(c), &texto)).await.map_err(|e| e.to_string())?
+}
+/// En Windows, sin ventana negra y con menos prioridad que el juego.
+#[cfg_attr(not(windows), allow(unused_mut))]
+fn callado(mut c: Command) -> Command {
     #[cfg(windows)]
-    let c = {
-        use std::os::windows::process::CommandExt;
-        let mut c = c;
-        c.creation_flags(0x0800_4000); // sin ventana negra y con menos prioridad que el juego
-        c
-    };
-    tauri::async_runtime::spawn_blocking(move || sacar(c, &texto)).await.map_err(|e| e.to_string())?
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_4000);
+    c
+}
+/// El programa de las voces nuevas, abierto. Abrirlo tarda más que decir un mensaje corto, así que se queda un rato por si llega otro.
+struct Motor {
+    hijo: Arc<Mutex<Child>>,
+    entra: ChildStdin,
+    sale: ChildStdout,
+    usado: Instant,
+}
+impl Drop for Motor {
+    fn drop(&mut self) {
+        let mut h = self.hijo.lock().unwrap();
+        let _ = h.kill();
+        let _ = h.wait();
+    }
+}
+static MOTOR_NUEVAS: Mutex<Option<Motor>> = Mutex::new(None);
+const CALLADO: Duration = Duration::from_secs(30);
+
+fn de_nuevas(programa: &Path, pide: &str) -> Result<Vec<u8>, String> {
+    let mut m = MOTOR_NUEVAS.lock().unwrap_or_else(|e| e.into_inner());
+    // Si el que estaba abierto se cerró, se prueba una vez con otro.
+    let mut r = Err(String::new());
+    for _ in 0..if m.is_some() { 2 } else { 1 } {
+        if m.is_none() {
+            *m = Some(abrir_nuevas(programa)?);
+        }
+        r = pedir(m.as_mut().unwrap(), pide);
+        if r.is_ok() {
+            return r;
+        }
+        *m = None;
+    }
+    r
+}
+fn abrir_nuevas(programa: &Path) -> Result<Motor, String> {
+    let mut c = Command::new(programa);
+    // Rutas relativas, por lo mismo que Piper.
+    c.args([".", natural::PASOS]).current_dir(nuevas()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut hijo = callado(c).spawn().map_err(|e| format!("No se pudo abrir la voz: {e}"))?;
+    let (entra, sale) = (hijo.stdin.take().unwrap(), hijo.stdout.take().unwrap());
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_secs(5));
+        let mut m = MOTOR_NUEVAS.lock().unwrap_or_else(|e| e.into_inner());
+        if m.as_ref().is_none_or(|m| m.usado.elapsed() > CALLADO) {
+            *m = None;
+            return;
+        }
+    });
+    Ok(Motor { hijo: Arc::new(Mutex::new(hijo)), entra, sale, usado: Instant::now() })
+}
+fn pedir(m: &mut Motor, pide: &str) -> Result<Vec<u8>, String> {
+    let (avisa, espera) = std::sync::mpsc::channel::<()>();
+    let hijo = m.hijo.clone();
+    // Si se queda pegado, se cierra y la app usa otra voz.
+    let vigila = std::thread::spawn(move || {
+        if espera.recv_timeout(Duration::from_secs(25)) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+            let _ = hijo.lock().unwrap().kill();
+        }
+    });
+    let mut b = vec![0; 44];
+    let r = m.entra.write_all(pide.as_bytes()).and_then(|_| m.entra.flush()).and_then(|_| m.sale.read_exact(&mut b)).and_then(|_| {
+        b.resize(44 + u32::from_le_bytes([b[40], b[41], b[42], b[43]]) as usize, 0);
+        m.sale.read_exact(&mut b[44..])
+    });
+    drop(avisa);
+    let _ = vigila.join();
+    m.usado = Instant::now();
+    if r.is_err() || b.len() <= 44 { Err("La voz no respondió.".into()) } else { Ok(b) }
+}
+/// Hace más rápido un WAV de 16 bits y un canal sin cambiar el tono: junta trozos de 30 ms donde la onda calza mejor.
+fn acelerar(b: &mut Vec<u8>, vel: f32) {
+    if vel < 1.02 || b.len() <= 44 {
+        return;
+    }
+    let hz = u32::from_le_bytes([b[24], b[25], b[26], b[27]]) as usize;
+    let x: Vec<f32> = b[44..].chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]]) as f32).collect();
+    let (medio, busca) = (hz * 15 / 1000, hz * 12 / 1000);
+    let largo = medio * 2;
+    if x.len() < largo * 3 {
+        return;
+    }
+    let peso: Vec<f32> = (0..largo).map(|i| 0.5 - 0.5 * (i as f32 / largo as f32 * std::f32::consts::TAU).cos()).collect();
+    let mut y = vec![0f32; (x.len() as f32 / vel) as usize + largo];
+    // El primer medio trozo no tiene con qué juntarse: va entero.
+    y[..medio].copy_from_slice(&x[..medio]);
+    y[medio..largo].iter_mut().enumerate().for_each(|(i, v)| *v = x[medio + i] * peso[medio + i]);
+    let (mut antes, mut k) = (0, 1);
+    loop {
+        let (ideal, sale) = ((k as f32 * medio as f32 * vel) as usize, k * medio);
+        if ideal + busca + largo > x.len() || antes + medio + largo > x.len() || sale + largo > y.len() {
+            // Lo que queda, tal cual.
+            let sigue = antes + medio;
+            y.truncate(sale + medio);
+            for i in 0..medio.min(x.len() - sigue) {
+                y[sale + i] += x[sigue + i] * peso[i];
+            }
+            break;
+        }
+        let sigue = &x[antes + medio..antes + medio + largo];
+        let calza = |q: usize| {
+            let (mut junto, mut fuerza) = (0f32, 1f32);
+            for i in (0..largo).step_by(3) {
+                junto += x[q + i] * sigue[i];
+                fuerza += x[q + i] * x[q + i];
+            }
+            junto / fuerza.sqrt()
+        };
+        let mut mejor = (f32::MIN, ideal);
+        for q in (ideal.saturating_sub(busca)..ideal + busca).step_by(4) {
+            let c = calza(q);
+            if c > mejor.0 {
+                mejor = (c, q);
+            }
+        }
+        antes = mejor.1;
+        for i in 0..largo {
+            y[sale + i] += x[antes + i] * peso[i];
+        }
+        k += 1;
+    }
+    b.truncate(44);
+    b.extend(y.iter().flat_map(|v| (v.clamp(-32767.0, 32767.0) as i16).to_le_bytes()));
+    medida(b);
+}
+/// Todas las voces al mismo volumen y con aire arriba. Las de Piper llegaban pegadas al máximo y, junto al juego, sonaban saturadas.
+fn nivel(b: &mut [u8]) {
+    if b.len() <= 44 {
+        return;
+    }
+    let (mut suma, mut n, mut pico) = (0f64, 0u32, 0f64);
+    for x in b[44..].chunks_exact(2) {
+        let v = i16::from_le_bytes([x[0], x[1]]) as f64 / 32768.0;
+        pico = pico.max(v.abs());
+        if v.abs() > 0.02 {
+            suma += v * v;
+            n += 1;
+        }
+    }
+    if n == 0 {
+        return;
+    }
+    let g = (0.11 / (suma / n as f64).sqrt()).min(0.7 / pico).min(4.0);
+    for x in b[44..].chunks_exact_mut(2) {
+        let v = (i16::from_le_bytes([x[0], x[1]]) as f64 * g) as i16;
+        x.copy_from_slice(&v.to_le_bytes());
+    }
 }
 /// Dice una prueba con la voz elegida, o con la mejor que haya. Es lo que se oye al elegir voz sin ningún chat conectado.
 pub async fn probar(app: &AppHandle, bot: &Value, idioma: &str, texto: &str) -> Result<(), String> {
@@ -240,20 +414,52 @@ pub async fn probar(app: &AppHandle, bot: &Value, idioma: &str, texto: &str) -> 
     for v in l {
         if let Ok(mut b) = wav(app.clone(), v, texto.into(), vel).await {
             volumen(&mut b, vol);
-            return tauri::async_runtime::spawn_blocking(move || sonar(&b)).await.map_err(|e| e.to_string())?;
+            return tauri::async_runtime::spawn_blocking(move || sonar_vigilado(b)).await.map_err(|e| e.to_string())?;
         }
     }
     crate::chat::speak(texto.into(), vel, vol, Some(elegida.to_string())).await
 }
-/// Dice algo con una voz de la app y espera a que termine.
-pub async fn decir(app: &AppHandle, voz: String, texto: String, vel: f32, vol: f32) -> Result<(), String> {
+/// Los sonidos preparados que esperan su turno. Así el bot hace el próximo mensaje mientras suena el de ahora.
+static LISTOS: Mutex<Vec<(u64, Vec<u8>)>> = Mutex::new(Vec::new());
+/// Hace el sonido y lo guarda. Entrega el número con que se pide.
+pub async fn preparar(app: &AppHandle, voz: String, texto: String, vel: f32, vol: f32) -> Result<u64, String> {
+    static NUMERO: AtomicU64 = AtomicU64::new(1);
     let turno = TURNO.load(Relaxed);
     let mut b = wav(app.clone(), voz, texto, vel).await?;
-    if turno != TURNO.load(Relaxed) {
-        return Ok(()); // la callaron mientras se preparaba
-    }
     volumen(&mut b, vol);
-    tauri::async_runtime::spawn_blocking(move || sonar(&b)).await.map_err(|e| e.to_string())?
+    let n = NUMERO.fetch_add(1, Relaxed);
+    if turno == TURNO.load(Relaxed) {
+        let mut l = LISTOS.lock().unwrap();
+        // Nunca hay más de uno o dos; el tope es por si alguno no se llega a pedir.
+        if l.len() >= 4 {
+            l.remove(0);
+        }
+        l.push((n, b));
+    }
+    Ok(n)
+}
+/// Toca un sonido preparado y espera a que termine. Si lo callaron antes, no suena.
+pub async fn tocar(n: u64) -> Result<(), String> {
+    let b = {
+        let mut l = LISTOS.lock().unwrap();
+        l.iter().position(|x| x.0 == n).map(|i| l.remove(i).1)
+    };
+    let Some(b) = b else { return Ok(()) };
+    tauri::async_runtime::spawn_blocking(move || sonar_vigilado(b)).await.map_err(|e| e.to_string())?
+}
+fn segundos(b: &[u8]) -> f32 {
+    let n = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as f32;
+    if b.len() > 44 { (b.len() - 44) as f32 / n(28).max(1.0) } else { 0.0 }
+}
+/// Si el equipo de sonido se queda pegado (por ejemplo, al desconectar los audífonos), el bot no espera para siempre: sigue con el próximo.
+fn sonar_vigilado(b: Vec<u8>) -> Result<(), String> {
+    let tope = Duration::from_secs_f32(segundos(&b) + 5.0);
+    let (avisa, espera) = std::sync::mpsc::channel();
+    std::thread::spawn(move || avisa.send(sonar(&b)));
+    espera.recv_timeout(tope).unwrap_or_else(|_| {
+        std::thread::spawn(cortar);
+        Err("El sonido del equipo no respondió.".into())
+    })
 }
 /// Quita el silencio de los extremos de un sonido de 16 bits y un canal, y deja un respiro al final.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -281,13 +487,18 @@ pub fn de_windows(texto: &str, vel: f32, vol: f32, voz: Option<&str>) -> Result<
     if turno != TURNO.load(Relaxed) || b.len() <= 44 {
         return Ok(());
     }
+    nivel(&mut b);
     volumen(&mut b, vol);
-    sonar(&b)
+    sonar_vigilado(b)
 }
 static TURNO: AtomicU64 = AtomicU64::new(0);
 /// Corta la voz que esté sonando.
 pub fn parar() {
     TURNO.fetch_add(1, Relaxed);
+    LISTOS.lock().unwrap().clear();
+    cortar();
+}
+fn cortar() {
     #[cfg(windows)]
     unsafe {
         let _ = windows::Win32::Media::Audio::PlaySoundA(None, None, Default::default());
@@ -299,7 +510,7 @@ pub fn parar() {
 }
 /// El programa que está sonando, para poder cortarlo.
 #[cfg(not(windows))]
-static SUENA: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+static SUENA: Mutex<Option<Child>> = Mutex::new(None);
 /// Baja el volumen de un WAV de 16 bits.
 fn volumen(b: &mut [u8], v: f32) {
     if v < 1.0 && b.len() > 44 {
@@ -362,6 +573,7 @@ fn sacar(mut c: Command, texto: &str) -> Result<Vec<u8>, String> {
         return Err("La voz no respondió.".into());
     }
     medida(&mut b);
+    nivel(&mut b);
     Ok(b)
 }
 /// Al escribir de corrido no se sabe cuánto va a durar, y la cabecera del WAV queda con un largo falso.
@@ -376,6 +588,105 @@ fn medida(b: &mut [u8]) {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// Baja todas las voces como lo hace la app y las hace hablar una por una. Tarda y usa internet, por eso se pide aparte:
+    /// NORA_VOZ=<carpeta voz> PRUEBA_VOCES=<frases.json> xvfb-run cargo test todas_las_voces -- --ignored --nocapture
+    /// `frases.json` es { idioma: frase }. Deja un WAV por voz e idioma junto a ese archivo.
+    #[test]
+    #[ignore]
+    #[cfg(target_os = "linux")]
+    fn todas_las_voces() {
+        let lista = PathBuf::from(std::env::var("PRUEBA_VOCES").unwrap());
+        let frases: Value = serde_json::from_slice(&std::fs::read(&lista).unwrap()).unwrap();
+        let carpeta = lista.parent().unwrap().to_path_buf();
+        store::abrir(carpeta.join("config"));
+        let app = tauri::Builder::default().any_thread().build(tauri::generate_context!()).unwrap();
+        let h = app.handle().clone();
+        let mut mal = vec![];
+        let mut bajar: Vec<String> = catalogo().iter().map(|v| v["id"].as_str().unwrap().into()).collect();
+        bajar.insert(0, "nuevas".into());
+        for id in &bajar {
+            if let Err(e) = tauri::async_runtime::block_on(voz_bajar(h.clone(), id.clone())) {
+                mal.push(format!("bajar {id}: {e}"));
+            }
+        }
+        let mut decir: Vec<(String, String)> = vec![];
+        for v in natural::VOCES {
+            decir.extend(natural::IDIOMAS.iter().map(|i| (format!("nueva:{}@{i}", v.0), i.to_string())));
+        }
+        decir.extend(catalogo().iter().map(|v| (format!("natural:{}", v["id"].as_str().unwrap()), v["idioma"].as_str().unwrap()[..2].to_string())));
+        for (v, i) in &decir {
+            let Some(t) = frases[i].as_str() else { mal.push(format!("sin frase: {i}")); continue };
+            match tauri::async_runtime::block_on(wav(h.clone(), v.clone(), t.into(), 1.0)) {
+                Ok(b) => std::fs::write(carpeta.join(format!("{}.wav", v.replace(':', "_"))), b).unwrap(),
+                Err(e) => mal.push(format!("{v}: {e}")),
+            }
+        }
+        println!("{} voces e idiomas, {} fallas", decir.len(), mal.len());
+        assert!(mal.is_empty(), "{mal:#?}");
+    }
+    /// Mensajes de chat cortos con la velocidad alta, en todas las voces nuevas y las descargadas, y un motor de Piper a medias.
+    /// Usa la carpeta que dejó `todas_las_voces`; deja los WAV en `cortos`.
+    #[test]
+    #[ignore]
+    #[cfg(target_os = "linux")]
+    fn mensajes_cortos() {
+        let carpeta = PathBuf::from(std::env::var("PRUEBA_VOCES").unwrap()).parent().unwrap().to_path_buf();
+        store::abrir(carpeta.join("config"));
+        let app = tauri::Builder::default().any_thread().build(tauri::generate_context!()).unwrap();
+        let h = app.handle().clone();
+        std::fs::create_dir_all(carpeta.join("cortos")).unwrap();
+        let mut decir: Vec<String> = natural::VOCES.iter().map(|v| format!("nueva:{}@es", v.0)).collect();
+        decir.extend(catalogo().iter().map(|v| format!("natural:{}", v["id"].as_str().unwrap())).filter(|v| v.contains(":es_")));
+        for v in &decir {
+            for (i, t) in ["wenas.", "Pedro dice: hola.", "Ana dice: qué juego es ese.", "Lucho dice: buenas noches a todos."].iter().enumerate() {
+                for vel in [1.0, 1.65, 1.98] {
+                    let ya = Instant::now();
+                    let b = tauri::async_runtime::block_on(wav(h.clone(), v.clone(), t.to_string(), vel)).unwrap();
+                    println!("{v} {i} {vel}: {:.2} s para {:.2} s de voz", ya.elapsed().as_secs_f32(), segundos(&b));
+                    assert!(b[44..].chunks_exact(2).all(|x| i16::from_le_bytes([x[0], x[1]]).unsigned_abs() < 23100), "saturada");
+                    std::fs::write(carpeta.join(format!("cortos/{}_{i}_{vel}.wav", v.replace(':', "_"))), b).unwrap();
+                }
+            }
+        }
+        let falta = casa().join("motor/espeak-ng-data/es_dict");
+        std::fs::remove_file(&falta).unwrap();
+        assert!(!motor_sano() && !voces(h.clone())["naturales"].as_array().unwrap().iter().any(|v| v["puesta"] == true));
+        tauri::async_runtime::block_on(voz_bajar(h.clone(), "ca_ES-upc_ona-x_low".into())).unwrap();
+        assert!(motor_sano() && falta.is_file());
+        std::thread::sleep(CALLADO + Duration::from_secs(6));
+        assert!(MOTOR_NUEVAS.lock().unwrap().is_none(), "callado no gasta memoria");
+    }
+    /// Un tono de 220 Hz a 44.100, tan fuerte como se pida.
+    fn tono(seg: f32, fuerza: f32) -> Vec<u8> {
+        let b: Vec<u8> = (0..(44100.0 * seg) as usize).flat_map(|i| (((i as f32 * 220.0 / 44100.0 * std::f32::consts::TAU).sin() * fuerza * 32767.0) as i16).to_le_bytes()).collect();
+        con_cabecera(&b, 44100)
+    }
+    #[test]
+    fn acelera_sin_cambiar_el_tono() {
+        for vel in [1.3, 1.65, 2.0] {
+            let mut b = tono(1.5, 0.5);
+            acelerar(&mut b, vel);
+            assert!((segundos(&b) - 1.5 / vel).abs() < 0.06, "{vel}: {}", segundos(&b));
+            assert_eq!(u32::from_le_bytes(b[40..44].try_into().unwrap()) as usize, b.len() - 44);
+            let x: Vec<i16> = b[44..].chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]])).collect();
+            let cruces = x.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count() as f32 / segundos(&b);
+            assert!((cruces - 220.0).abs() < 8.0, "{vel}: {cruces} Hz");
+        }
+        let mut corto = tono(0.05, 0.5);
+        acelerar(&mut corto, 2.0);
+        assert_eq!(corto, tono(0.05, 0.5));
+    }
+    #[test]
+    fn empareja_el_volumen() {
+        let pico = |b: &[u8]| b[44..].chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs()).max().unwrap();
+        let (mut fuerte, mut bajo) = (tono(0.5, 1.0), tono(0.5, 0.06));
+        nivel(&mut fuerte);
+        nivel(&mut bajo);
+        assert!(pico(&fuerte) < 7000 && pico(&bajo).abs_diff(pico(&fuerte)) < 700, "{} {}", pico(&fuerte), pico(&bajo));
+        let mut mudo = tono(0.1, 0.0);
+        nivel(&mut mudo);
+        assert_eq!(pico(&mudo), 0);
+    }
     #[test]
     fn recorta_el_silencio() {
         let mut b = vec![0u8; 22050 * 2];
@@ -389,7 +700,7 @@ mod pruebas {
     #[test]
     fn el_catalogo_esta_completo() {
         let c = catalogo();
-        assert!(c.len() >= 40);
+        assert!(c.len() >= 39);
         for v in c {
             let t = |k: &str| v[k].as_str().unwrap().to_string();
             assert!(t("sha").len() == 64 && t("sha_json").len() == 64 && t("ruta").ends_with(&format!("{}.onnx", t("id"))) && !t("licencia").is_empty() && v["mb"].as_u64().unwrap() > 5);

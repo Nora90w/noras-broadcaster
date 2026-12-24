@@ -366,3 +366,49 @@ Falta mejorar: 120 con la gráfica casi al tope. En 500 por 120 la 0.5.6 dio 186
 Ninguna opción del navegador ahorra más de un 10 %, así que se deja como estaba: sin la tarjeta, un adorno animado gastaría procesador. Con la página de TikTok abierta, el proceso gráfico del navegador llegó a 199 MB pedidos (17:50 UTC).
 
 **Cambios de la 0.5.8, sin probar en Windows:** el chat de Kick y Twitch lo lee `cerebro.rs` sin navegador (probado en Linux con el canal propio de Kick; Twitch solo con mensajes simulados); la página de TikTok no baja ni reproduce el video (probado con páginas de mentira); registro de consumo por grabación en la carpeta `consumo` de la configuración; color de AMD (ADL) e Intel y tabla de gamma de cualquier tarjeta. Intel: saturación leída de su matriz de color (ControlLib.dll), sin equipo para probarla. Lo que se cambia en los botones del monitor no llega al equipo.
+
+## 23 de diciembre de 2026: voces en otros idiomas (1.0.1)
+
+Hasta la 1.0.0, el bot leía el inglés, el francés o el alemán con las reglas de la voz elegida, casi siempre español. Ahora `src/nucleo/lengua.js`
+reconoce el idioma de cada mensaje.
+
+| Prueba en Linux | Resultado |
+|---|---|
+| Bajar las voces nuevas y las 40 naturales con el código de la app (`todas_las_voces` en `voz.rs`) | Todas bajan, sin fallas |
+| Cada voz nueva en cada idioma, 9 por 31, transcrita con Whisper small | 279 de 279 hablan; entre 2 y 3 letras mal de cada 100 en promedio. Lo más flojo, el hindi (hasta 22) |
+| Las 40 naturales | Todas hablan. Se quitó Aivars, en letón: 28 letras mal de cada 100, y las nuevas hablan letón mejor |
+| Bengalí, canarés, malabar, cingalés, telugu, guyaratí, maratí, albanés, islandés | Hablan, pero Whisper small no sirve para juzgarlas: falta que las oiga alguien que hable el idioma |
+| Reconocer el idioma: trozos de 3 a 6 palabras de textos ajenos, 10 idiomas | 4.176 de 4.477 (93 %); en español, 492 de 499 |
+
+Sin probar: las voces en un directo real y en Windows. El chino sigue con la voz compacta.
+
+### Voces limpias, después de oírlas en la laptop
+
+Con la velocidad en 1,65 el modelo nuevo se comía los mensajes cortos («wenas» casi no se oía); las de Piper llegaban al volumen máximo, unos 8 dB
+sobre las nuevas; y el motor de Piper quedó a medias en la laptop (57 diccionarios menos y sin `intonations`), así que no podía hablar.
+
+| Prueba en Linux | Antes | Ahora |
+|---|---|---|
+| Letras mal entendidas (Whisper small), voz M2, mensajes cortos, velocidad 1,65 | 54 % | 2 % |
+| Las otras ocho voces nuevas a 1,65 (`mensajes_cortos` en `voz.rs`) | sin medir | entre 2 y 12 % |
+| Punto más alto del sonido de Piper | 100 % | 70 % como máximo |
+| Preparar «Nora90w dice: wenas», con el programa ya abierto | 1,3 s | 0,6 s |
+| Memoria del programa de voz | 494 MB | 494 MB; se cierra a los 30 s callado |
+| Pausa entre dos mensajes seguidos | lo que tarda en prepararse | se prepara mientras suena el anterior |
+
+Las naturales de idiomas que ya hablan las nuevas (24 de 39) no se ofrecen más; quien ya bajó una la conserva. Sin probar: en un directo real.
+
+## Consumo y envío de la 1.0.1
+
+| Prueba | Resultado |
+|---|---|
+| `motor/pruebas/adaptar.py juntos`: dos destinos y el internet baja a la mitad durante 32 s | 1.0.0: 288 cuadros perdidos en cada uno. 1.0.1: 0, y los kbps vuelven a subir solos después |
+| `adaptar.py bajon`: dos destinos y un corte casi total de 4 s | Ninguno perdido, y la calidad no baja |
+| `adaptar.py dos`: solo un destino va lento | El otro sigue a 6 Mbps sin perder ninguno |
+| `adaptar.py tarda`: el servidor demora en contestar al empezar | La calidad no baja (en la primera 1.0.1 bajó al 70 % en un directo real, y ese cambio de kbps con NVENC funcionó sin cortes) |
+| 3 s de tres clips de Fortnite (66 a 79 Mbps) comprimidos otra vez con x264 veryfast, SSIM | 8 Mbps: 0,887 a 0,925. 12: 0,924 a 0,952. 16: 0,943 a 0,965. 20: 0,954 a 0,972. **28 (repetición nueva): 0,968 a 0,981** |
+| Lo mismo con HEVC (x265 faster) | A 16 Mbps, igual que H.264 o peor: no ayuda y muchos programas no lo abren |
+| Página de TikTok apartada | Dibuja 4 veces por segundo, y al traerla a la pantalla vuelve a lo normal |
+
+
+**Botón Actualizar (Wine 9, 23 de diciembre):** una 1.0.0 compilada aparte, con el mismo código pero buscando en un servidor local, encontró la 1.0.1, bajó el parche, comprobó la firma y quedó con los 664 archivos iguales a los del instalador completo. En Wine la app no se volvió a abrir sola al terminar; en Windows 10, el mismo parche abierto a mano sí la volvió a abrir. Falta probar el botón contra GitHub.

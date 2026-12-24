@@ -37,3 +37,8 @@ test('esperan más mensajes si la persona quiere', () => {
   assert.equal(q.largo, 6)
   assert.equal(q.sacar(), 0)
 })
+test('agrega «dice» en el idioma del mensaje', () => {
+  const o = { names: true, emojis: true, idioma: (t) => (t === 'hello' ? 'en' : 'es'), agregados: (id) => ({ en: { dice: 'says', alguien: 'Someone', mando: 'sent' }, es: { dice: 'dice', alguien: 'Alguien', mando: 'mandó un emoji' } })[id] }
+  assert.deepEqual(paraLeer({ user: 'Ana', text: 'hello' }, o, malo), { texto: 'Ana says: hello', cuerpo: 'hello', id: 'en' })
+  assert.equal(paraLeer({ user: 'Ana', text: '😂' }, o, malo).texto, 'Ana mandó un emoji')
+})

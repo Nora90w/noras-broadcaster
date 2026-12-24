@@ -19,6 +19,13 @@
     const abrir = XMLHttpRequest.prototype.open, enviar = XMLHttpRequest.prototype.send
     XMLHttpRequest.prototype.open = function (m, u) { this.__video = video(u); return abrir.apply(this, arguments) }
     XMLHttpRequest.prototype.send = function () { if (!this.__video) return enviar.apply(this, arguments) }
+    // Mientras nadie la mira, la página dibuja 4 veces por segundo y no 60. Si la persona la abre, vuelve a lo normal.
+    const lejos = () => window.screenX < -4000, dibujar = window.requestAnimationFrame.bind(window), soltar = window.cancelAnimationFrame.bind(window)
+    window.requestAnimationFrame = (f) => (lejos() ? -setTimeout(() => f(performance.now()), 250) : dibujar(f))
+    window.cancelAnimationFrame = (n) => (n < 0 ? clearTimeout(-n) : soltar(n))
+    const quieta = new CSSStyleSheet()
+    quieta.replaceSync('*, ::before, ::after { animation-play-state: paused !important }')
+    setInterval(() => { const hay = document.adoptedStyleSheets.includes(quieta); if (hay !== lejos()) document.adoptedStyleSheets = hay ? document.adoptedStyleSheets.filter((x) => x !== quieta) : [...document.adoptedStyleSheets, quieta] }, 1000)
     // Lo mismo que cuando un navegador no deja empezar un video solo.
     HTMLMediaElement.prototype.play = function () { return Promise.reject(new DOMException('Sin video', 'NotAllowedError')) }
   }

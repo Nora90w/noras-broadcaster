@@ -57,7 +57,7 @@ TikTok hanya punya chat saat ada siaran langsung. Aplikasi memeriksa setiap meni
 - {Naturales}: suara lain yang diunduh satu per satu.
 - {De tu equipo}: suara yang sudah ada di sistemmu.
 - {Compactas, ya incluidas}: bisa lebih dari 100 bahasa, tetapi terdengar seperti robot.
-- {Automática} memakai suara terbaik yang kamu punya dalam bahasa aplikasi.
+- {Automática} membaca setiap pesan dengan suara terbaik yang kamu punya dalam bahasa itu.
 
 Suara ini dibuat oleh komputer. Beri tahu di kanalmu kalau ada yang bisa mengiranya orang sungguhan.
 

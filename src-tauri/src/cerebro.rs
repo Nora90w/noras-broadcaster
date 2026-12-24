@@ -169,7 +169,8 @@ async fn orden(app: &AppHandle, que: &str, d: Value) -> Result<Value, String> {
         "accion" => m::accion(e(), s("nombre"), d["datos"].clone()).await,
         "voces" => Ok(voz::voces(app.clone())),
         "voces_sistema" => m::aparte(|| Ok(chat::voces_sistema())).await,
-        "sonar" => voz::decir(app, s("voz"), s("texto"), n("vel"), n("vol")).await.map(nada),
+        "preparar" => voz::preparar(app, s("voz"), s("texto"), n("vel"), n("vol")).await.map(Value::from),
+        "tocar" => voz::tocar(d["n"].as_u64().unwrap_or(0)).await.map(nada),
         "speak" => chat::speak(s("text"), n("rate"), n("volume"), d["voz"].as_str().map(String::from)).await.map(nada),
         "callar" => {
             chat::callar();
@@ -303,6 +304,54 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1050));
             toca(None)?;
             assert_eq!(l.borrow().iter().filter(|v| v["url"].is_string()).count(), 2);
+            Ok(())
+        })
+        .unwrap();
+    }
+    /// Un mensaje en francés se lee con la voz nueva en francés, y uno en español sigue en español.
+    #[test]
+    fn lee_cada_mensaje_en_su_idioma() {
+        let l = Rc::new(RefCell::new(Vec::<Value>::new()));
+        let m = l.clone();
+        con_motor(move |s| m.borrow_mut().push(serde_json::from_str(&s).unwrap()), |toca| {
+            let contestar = |toca: &dyn Fn(Option<&str>) -> Result<Duration, String>, que: &str, ok: Value| -> Result<bool, String> {
+                let v = { let mut l = l.borrow_mut(); let i = l.iter().position(|v| v["que"] == que); i.map(|i| l.remove(i)) };
+                let Some(v) = v else { return Ok(false) };
+                toca(Some(&json!({ "t": "respuesta", "id": v["id"], "ok": ok }).to_string())).map(|_| true)
+            };
+            let doc = json!({ "chat": { "canales": [{ "sitio": "twitch", "nombre": "Prueba", "on": true }], "bot": { "leer": true, "decir": true, "voz": "" } }, "idioma": "es", "piezas": [] });
+            contestar(toca, "datos_hoja", doc)?;
+            contestar(toca, "voces_sistema", json!([]))?;
+            contestar(toca, "voces", json!({ "compacta": true, "naturales": [], "nuevas": { "puestas": true, "voces": [{ "id": "M2" }], "idiomas": ["es", "fr"] } }))?;
+            let red = l.borrow().iter().find(|v| v["url"].is_string()).expect("se conecta")["red"].clone();
+            toca(Some(&json!({ "t": "red", "id": red, "abre": true }).to_string()))?;
+            for (id, texto, voz, dice) in [("b1", "tu joues trop bien", "nueva:M2@fr", "Ana dit: tu joues trop bien"), ("b2", "qué juego es ese", "nueva:M2@es", "Ana dice: qué juego es ese")] {
+                toca(Some(&json!({ "t": "red", "id": red, "texto": format!("@display-name=Ana;id={id} :x!x@x PRIVMSG #prueba :{texto}\r\n") }).to_string()))?;
+                let v = l.borrow().iter().find(|v| v["que"] == "preparar").cloned().expect("habla");
+                assert_eq!((&v["datos"]["voz"], &v["datos"]["texto"]), (&json!(voz), &json!(dice)));
+                contestar(toca, "preparar", json!(7))?;
+                assert_eq!(l.borrow().iter().find(|v| v["que"] == "tocar").expect("suena")["datos"]["n"], 7);
+                contestar(toca, "tocar", Value::Null)?;
+            }
+            // Mientras suena uno se prepara el próximo, y uno que falla no deja mudo al bot.
+            let manda = |id: &str, texto: &str| toca(Some(&json!({ "t": "red", "id": red, "texto": format!("@display-name=Ana;id={id} :x!x@x PRIVMSG #prueba :{texto}\r\n") }).to_string())).map(drop);
+            let cuantos = |que: &str| l.borrow().iter().filter(|v| v["que"] == que).count();
+            manda("c1", "qué juego es ese")?;
+            manda("c2", "de dónde eres amigo")?;
+            manda("c3", "juega otra partida")?;
+            assert_eq!((cuantos("preparar"), cuantos("tocar")), (1, 0));
+            contestar(toca, "preparar", json!(8))?;
+            assert_eq!((cuantos("preparar"), cuantos("tocar")), (1, 1), "prepara el segundo mientras suena el primero");
+            contestar(toca, "preparar", json!(9))?;
+            assert_eq!((cuantos("preparar"), cuantos("tocar")), (0, 1), "no suenan dos a la vez");
+            let v = { let mut l = l.borrow_mut(); let i = l.iter().position(|v| v["que"] == "tocar").unwrap(); l.remove(i) };
+            toca(Some(&json!({ "t": "respuesta", "id": v["id"], "error": "se desconectó el sonido" }).to_string()))?;
+            assert_eq!(l.borrow().iter().find(|v| v["que"] == "tocar").expect("sigue")["datos"]["n"], 9);
+            assert_eq!(cuantos("preparar"), 1);
+            contestar(toca, "preparar", json!(10))?;
+            contestar(toca, "tocar", Value::Null)?;
+            contestar(toca, "tocar", Value::Null)?;
+            assert_eq!((cuantos("preparar"), cuantos("tocar")), (0, 0));
             Ok(())
         })
         .unwrap();

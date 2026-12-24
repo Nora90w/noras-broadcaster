@@ -57,7 +57,7 @@ O TikTok só tem chat enquanto há uma live. O app verifica a cada minuto se voc
 - {Naturales}: mais vozes, baixadas uma por uma.
 - {De tu equipo}: as que o seu sistema já tem.
 - {Compactas, ya incluidas}: falam mais de 100 idiomas, mas soam robóticas.
-- {Automática} usa a melhor que você tiver no idioma do app.
+- {Automática} lê cada mensagem com a melhor voz que você tiver nesse idioma.
 
 As vozes são geradas por computador. Avise no seu canal se alguém puder confundir com uma pessoa.
 

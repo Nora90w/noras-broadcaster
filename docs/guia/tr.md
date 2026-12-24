@@ -57,7 +57,7 @@ TikTok'ta sohbet yalnızca canlı yayın varken olur. Uygulama başlayıp başla
 - {Naturales}: tek tek indirilen başka sesler.
 - {De tu equipo}: sisteminde zaten olanlar.
 - {Compactas, ya incluidas}: 100'den fazla dil konuşur ama robot gibi duyulur.
-- {Automática}, uygulamanın dilinde sahip olduğun en iyi sesi kullanır.
+- {Automática}, her mesajı o dilde sahip olduğun en iyi sesle okur.
 
 Sesleri bilgisayar üretir. Biri gerçek insan sanabilecekse kanalında belirt.
 

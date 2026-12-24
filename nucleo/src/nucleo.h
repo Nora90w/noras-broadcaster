@@ -151,6 +151,9 @@ public:
 	void leave(Taker *t);
 	/// Pide que el próximo cuadro se pueda ver sin los anteriores.
 	void ask_key() { want_key = true; }
+	/// Lo cuenta cada envío: a qué hora tenía que salir lo que está mandando. 0 si va al día, `GONE` si se desconectó.
+	virtual void sending(const void *, uint64_t) {}
+	static constexpr uint64_t GONE = UINT64_MAX;
 
 protected:
 	void give(Coded &p);

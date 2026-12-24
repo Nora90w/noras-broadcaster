@@ -21,9 +21,9 @@
     if (!(f > 0 && n > 0 && f / n >= 1 && f / n <= 1000)) { e.target.value = e.target.min === '1' && e.target.ariaLabel === t('Denominador') ? d.fps_den : d.fps; return avisar(t('Los fotogramas por segundo van de 1 a 1000.')) }
     ajuste((x) => { x.fps = f; x.fps_den = n })
   }
-  /** MB que ocupa la repetición con kbps fijos. Con QP depende de la imagen. */
+  /** MB que ocupa la repetición. Con QP propio depende de la imagen; con la calidad de la grabación en QP, va a unos kbps de media (codificar.rs). */
   const clip = $derived.by(() => {
-    const r = d.repeticion, g = r.calidad === 'grabar' ? d.grabar : r, k = g.calidad === 'alta' ? 0 : g.calidad === 'kbps' ? g.bitrate : d.salida.bitrate
+    const r = d.repeticion, g = r.calidad === 'grabar' ? d.grabar : r, l = d.lienzos[0], ligera = Math.round(Math.min(80000, Math.max(8000, l.w * l.h * d.fps / (d.fps_den || 1) / 1e6 * 225))), k = g.calidad === 'alta' ? (g === r ? 0 : ligera) : g.calidad === 'kbps' ? g.bitrate : d.salida.bitrate
     return k && Math.ceil((k + (d.grabar.audio || d.salida.audio)) * r.segundos / 8000)
   })
   const VIVOS = ['mkv', 'mp4', 'mov', 'ts', 'flv'], DESPUES = ['avi', 'webm', 'gif', 'mp3', 'm4a', 'wav', 'flac', 'opus']

@@ -246,7 +246,7 @@ static void options(const Maker &m, AVCodecContext *x, AVDictionary **d, const j
 			Str extra = text(s, "x264opts");
 			std::replace(extra.begin(), extra.end(), ' ', ':');
 			if (rc == "CBR")
-				extra = "nal-hrd=cbr" + (extra.empty() ? "" : ":" + extra);
+				extra = "filler=1" + (extra.empty() ? "" : ":" + extra); // con nal-hrd=cbr no deja cambiar los kbps en marcha
 			set("x264-params", extra);
 		} else if (Str(m.id) == "ffmpeg_svt_av1") {
 			set("preset", std::to_string(whole(s, "preset", 8)));
@@ -300,6 +300,7 @@ bool VideoEncoder::open(Canvas &c, const Str &kind, int w, int h, int part, cons
 			ctx->extradata_size = int(direct->extra.size());
 			ctx->extradata = static_cast<uint8_t *>(av_mallocz(direct->extra.size() + AV_INPUT_BUFFER_PADDING_SIZE));
 			memcpy(ctx->extradata, direct->extra.data(), direct->extra.size());
+			adapts = nvidia;
 			start(f);
 			return true;
 		}
@@ -346,6 +347,8 @@ bool VideoEncoder::open(Canvas &c, const Str &kind, int w, int h, int part, cons
 		if (r >= 0) {
 			if (m->brand != Maker::cpu)
 				note(Level::info, "%s: el video %s", m->name, card ? "se comprime sin salir de la tarjeta" : "pasa por la RAM antes de comprimirse");
+			full = ctx->bit_rate, full_top = ctx->rc_max_rate, full_buffer = ctx->rc_buffer_size;
+			adapts = full > 0 && full_buffer > 0 && (m->brand == Maker::nvidia || Str(m->id) == "obs_x264");
 			start(f);
 			return true;
 		}
@@ -384,6 +387,77 @@ void VideoEncoder::push(const Frame &f, uint64_t ts)
 	}
 	news.notify_one();
 }
+void VideoEncoder::sending(const void *who, uint64_t due)
+{
+	std::lock_guard<std::mutex> l(sends_lock);
+	if (due == GONE)
+		sends.erase(who);
+	else
+		sends[who].due = due;
+}
+bool VideoEncoder::rate(double part)
+{
+	if (direct)
+		return direct->rate(part);
+	// libavcodec mira estos valores en cada cuadro.
+	ctx->bit_rate = int64_t(double(full) * part), ctx->rc_max_rate = int64_t(double(full_top) * part), ctx->rc_buffer_size = int(double(full_buffer) * part);
+	return true;
+}
+void VideoEncoder::adapt()
+{
+	uint64_t now = now_ns();
+	if (!adapts || now - looked < SEC / 2)
+		return;
+	looked = now;
+	size_t all, behind = 0, fine = 0;
+	double growth = 1;
+	{
+		std::lock_guard<std::mutex> l(sends_lock);
+		all = sends.size();
+		for (auto &[_, s] : sends) {
+			double late = s.due && now > s.due ? double(now - s.due) / SEC : 0;
+			// Cuánto se atrasó en el último segundo. Si ya se está poniendo al día, un bajón corto se pasa solo.
+			double grew = late - s.late[1];
+			s.late[1] = s.late[0], s.late[0] = late;
+			if (late > 0.8 && grew > -0.05)
+				behind++, growth = std::min(growth, grew);
+			fine += late < 0.4;
+		}
+	}
+	double next = share;
+	// Si solo falla un destino, el problema es suyo: los demás no pierden calidad.
+	bool strained = behind * 2 > all;
+	strain = strained ? strain + 1 : 0;
+	if (strained) {
+		calm = 0;
+		if (strain < 2 || now - changed < 4 * SEC)
+			return;
+		if (raised && now - raised < 15 * SEC)
+			patience = std::min(patience * 2, 120 * SEC);
+		// Lo que de verdad está pasando, y un poco menos para ponerse al día.
+		next = std::max(0.3, share * std::clamp((1 - growth) * 0.85, 0.4, 0.85));
+	} else if (fine < all) {
+		calm = 0;
+	} else if (!calm) {
+		calm = now;
+	} else if (share < 1 && now - calm > patience) {
+		next = std::min(1.0, share * 1.2), raised = calm = now;
+	} else if (share >= 1 && now - calm > 300 * SEC) {
+		patience = 10 * SEC;
+	}
+	if (next == share)
+		return;
+	if (!rate(next)) {
+		adapts = false;
+		return;
+	}
+	note(Level::info, "el video del directo pasa al %d %% de sus kbps", int(std::lround(next * 100)));
+	if (next < share && (!told || now - told > 600 * SEC)) {
+		told = now;
+		event("aviso", {{"texto", "Tu internet no alcanza. Bajé la calidad del directo para que no se corte; vuelve sola cuando mejore."}});
+	}
+	share = next, changed = now;
+}
 void VideoEncoder::run()
 {
 	name_thread("nora-comprime");
@@ -397,6 +471,7 @@ void VideoEncoder::run()
 			f = std::move(queue.front());
 			queue.pop_front();
 		}
+		adapt();
 		if (!first)
 			first = f.second;
 		int64_t index = int64_t(std::llround(double(f.second - first) * fps / den / 1e9));

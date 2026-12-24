@@ -1,12 +1,12 @@
 // La voz del bot. Usa la voz elegida; si no hay o no responde, sigue con la que mejor hable ese idioma y, al final, la del sistema.
 import { turnos } from './turnos.js'
-import { plan } from './idiomas.js'
+import { plan, idiomaDe, idiomaVoz } from './idiomas.js'
 const { invoke } = window.__TAURI__.core
 const s = window.speechSynthesis
 // En el lector sin navegador (cerebro.rs) el sonido lo hace la parte nativa.
 const nativo = window.__TAURI__.nativo === true
 const fila = turnos()
-let voces = [], hablando = false, rota = false, propias = { compacta: false, naturales: [] }, sonando = null, corte = 0
+let voces = [], hablando = false, rota = 0, propias = { compacta: false, naturales: [] }, sonando = null, corte = 0
 const cambio = new Set()
 if (s) { const f = () => { voces = s.getVoices(); cambio.forEach((x) => x()) }; f(); s.addEventListener?.('voiceschanged', f) }
 if (nativo) invoke('voces_sistema').then((x) => { voces = x; cambio.forEach((f) => f()) }).catch(() => {})
@@ -32,45 +32,73 @@ const conVentana = (t, b, v) => nativo ? invoke('speak', { text: t, rate: b.vel 
   u.onerror = (e) => (['interrupted', 'canceled'].includes(e.error) ? fin(bien) : fin(mal, e.error))
   s.resume(); s.speak(u)
 })
-/** Dice algo con una voz de la app: la parte nativa hace el sonido y la ventana lo reproduce. */
+/** Prepara el sonido con una voz de la app. Entrega la función que lo toca y espera a que termine. */
 async function conPropia(t, b, voz) {
-  if (nativo) return invoke('sonar', { voz, texto: t, vel: b.vel ?? 1, vol: b.vol ?? 1 })
-  const turno = corte, wav = await invoke('voz_wav', { voz, texto: t, vel: b.vel ?? 1 })
-  if (turno !== corte) return
-  const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), a = new Audio(url)
-  a.volume = b.vol ?? 1
-  try {
-    await new Promise((bien, mal) => {
-      sonando = () => { a.pause(); bien() }
-      const z = setTimeout(sonando, 60000)
-      a.onended = () => { clearTimeout(z); bien() }
-      a.onerror = () => { clearTimeout(z); mal('No pude reproducir la voz.') }
-      a.play().catch((e) => { clearTimeout(z); mal(e.message) })
-    })
-  } finally { sonando = null; URL.revokeObjectURL(url) }
+  if (nativo) { const n = await invoke('preparar', { voz, texto: t, vel: b.vel ?? 1, vol: b.vol ?? 1 }); return () => invoke('tocar', { n }) }
+  const wav = await invoke('voz_wav', { voz, texto: t, vel: b.vel ?? 1 })
+  return async () => {
+    const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), a = new Audio(url)
+    a.volume = b.vol ?? 1
+    try {
+      await new Promise((bien, mal) => {
+        sonando = () => { a.pause(); bien() }
+        const z = setTimeout(sonando, 60000)
+        a.onended = () => { clearTimeout(z); bien() }
+        a.onerror = () => { clearTimeout(z); mal('No pude reproducir la voz.') }
+        a.play().catch((e) => { clearTimeout(z); mal(e.message) })
+      })
+    } finally { sonando = null; URL.revokeObjectURL(url) }
+  }
 }
 const conSistema = (t, b) => invoke('speak', { text: t, rate: b.vel ?? 1, volume: b.vol ?? 1 })
-async function hablar(t, b, cuerpo) {
+/** El idioma en que se va a leer un mensaje. */
+export const enQueIdioma = (texto, b = {}) => idiomaDe(texto, idiomaVoz(b.voz, lasVoces()) || idioma())
+/** Deja listo un mensaje con la primera voz que responda. Las de Windows casi no tardan: se piden al tocar. */
+async function preparar({ t, b, cuerpo, id }, turno) {
   await miradas
-  const turno = corte
   let error
-  for (const v of plan(cuerpo ?? t, b.voz, idioma(), { windows: rota ? [] : lasVoces(), naturales: propias.naturales.filter((x) => x.puesta), compacta: propias.compacta, nuevas: propias.nuevas })) {
-    if (turno !== corte) return
-    const w = voces.find((x) => x.name === v)
-    try { return await (w ? conVentana(t, b, w) : conPropia(t, b, v)) } catch (e) { error ??= e; if (w) rota = true }
+  const l = plan(cuerpo ?? t, b.voz, idioma(), { windows: Date.now() - rota < 60000 ? [] : lasVoces(), naturales: propias.naturales.filter((x) => x.puesta), compacta: propias.compacta, nuevas: propias.nuevas }, id)
+  const buscar = async () => {
+    for (let v; (v = l.shift()); ) {
+      if (turno !== corte) return async () => {}
+      const w = voces.find((x) => x.name === v)
+      if (w) return () => conVentana(t, b, w).catch(async (e) => { error ??= e; rota = Date.now(); return (await buscar())() }) // descansa un minuto y se vuelve a intentar
+      try { return await conPropia(t, b, v) } catch (e) { error ??= e }
+    }
+    return () => (turno === corte ? conSistema(t, b).catch((e) => { throw error ?? e }) : undefined)
   }
-  if (turno === corte) await conSistema(t, b).catch((e) => { throw error ?? e })
+  return buscar()
+}
+// El próximo mensaje se prepara mientras suena el de ahora: así no hay una pausa entre los dos.
+let lista = null
+function adelantar() {
+  if (lista) return
+  const x = fila.sacar(), turno = corte
+  if (!x) return
+  // Con varios esperando habla algo más rápido, para alcanzar a leerlos a todos.
+  if (fila.largo > 2) x.b = { ...x.b, vel: Math.min(2, (x.b.vel ?? 1) * 1.2) }
+  lista = { turno, tocar: preparar(x, turno) }
+  lista.tocar.catch(() => {}) // la falla se avisa cuando le toca
 }
 async function seguir(alFallar) {
-  if (hablando) return
+  if (hablando) return adelantar()
   hablando = true
-  // Con varios esperando habla algo más rápido, para alcanzar a leerlos a todos.
-  for (let x; (x = fila.sacar()); ) await hablar(x.t, fila.largo > 2 ? { ...x.b, vel: Math.min(2, (x.b.vel ?? 1) * 1.2) } : x.b, x.cuerpo).catch((e) => alFallar?.(String(e)))
+  for (adelantar(); lista; adelantar()) {
+    const esta = lista
+    try {
+      const tocar = await esta.tocar
+      lista = null
+      if (esta.turno === corte) { adelantar(); await tocar() }
+    } catch (e) {
+      if (lista === esta) lista = null
+      if (esta.turno === corte) alFallar?.(String(e))
+    }
+  }
   hablando = false
 }
 /** `sitio` es la plataforma de donde viene: se turnan entre ellas. */
-export function decir(t, b = {}, alFallar, sitio, cuerpo) {
-  if (!fila.entrar({ t, b, cuerpo }, sitio, b.espera ?? 6)) return false
+export function decir(t, b = {}, alFallar, sitio, cuerpo, id) {
+  if (!fila.entrar({ t, b, cuerpo, id }, sitio, b.espera ?? 6)) return false
   seguir(alFallar)
   return true
 }

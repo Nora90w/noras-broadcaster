@@ -129,7 +129,8 @@ public:
 		got.version = NV_ENC_PRESET_CONFIG_VER, got.presetCfg.version = NV_ENC_CONFIG_VER;
 		if (!ok(nv->nvEncGetEncodePresetConfigEx(enc, guid_of(codec), speed->second, tuning, &got), "leer los ajustes", why))
 			return false;
-		NV_ENC_CONFIG c = got.presetCfg;
+		NV_ENC_CONFIG &c = config;
+		c = got.presetCfg;
 		c.version = NV_ENC_CONFIG_VER;
 		auto can = [&](NV_ENC_CAPS k) {
 			NV_ENC_CAPS_PARAM p = {};
@@ -174,7 +175,8 @@ public:
 			if (profile == "baseline")
 				c.frameIntervalP = 1, wait = 0;
 		}
-		NV_ENC_INITIALIZE_PARAMS p = {};
+		NV_ENC_INITIALIZE_PARAMS &p = init;
+		p = {};
 		p.version = NV_ENC_INITIALIZE_PARAMS_VER;
 		p.encodeGUID = guid_of(codec), p.presetGUID = speed->second, p.tuningInfo = tuning;
 		p.encodeWidth = p.darWidth = p.maxEncodeWidth = uint32_t(w), p.encodeHeight = p.darHeight = p.maxEncodeHeight = uint32_t(h);
@@ -183,6 +185,7 @@ public:
 		if (!ok(nv->nvEncInitializeEncoder(enc, &p), "aceptar estas opciones", why))
 			return false;
 		ready = true;
+		full = c.rcParams, flexible = rc != "CQP" && can(NV_ENC_CAPS_SUPPORT_DYN_BITRATE_CHANGE);
 		note(Level::info, "NVENC: acceso a la tarjeta %s", own ? "propio" : "compartido con el motor");
 
 		uint8_t head[1024];
@@ -205,6 +208,20 @@ public:
 			x.output = b.bitstreamBuffer;
 		}
 		return true;
+	}
+	bool rate(double part) override
+	{
+		if (!flexible)
+			return false;
+		NV_ENC_RC_PARAMS &r = config.rcParams;
+		r.averageBitRate = uint32_t(full.averageBitRate * part), r.maxBitRate = uint32_t(full.maxBitRate * part), r.vbvBufferSize = uint32_t(full.vbvBufferSize * part);
+		NV_ENC_RECONFIGURE_PARAMS p = {};
+		p.version = NV_ENC_RECONFIGURE_PARAMS_VER, p.reInitEncodeParams = init;
+		Str why;
+		if (ok(nv->nvEncReconfigureEncoder(enc, &p), "cambiar los kbps", why))
+			return true;
+		note(Level::warning, "NVENC: %s", why.c_str());
+		return flexible = false;
 	}
 	bool encode(const AVFrame &f, int64_t index, bool key, std::vector<std::shared_ptr<AVPacket>> &out) override
 	{
@@ -341,6 +358,10 @@ private:
 	std::deque<int64_t> order, times; // cuadros que entraron y no salieron, y las horas para `dts`
 	int64_t newest = -1;
 	int wait = 0, late = 0;
+	NV_ENC_CONFIG config = {};
+	NV_ENC_INITIALIZE_PARAMS init = {}; // apunta a `config`
+	NV_ENC_RC_PARAMS full = {}; // lo pedido, antes de bajar por el internet
+	bool flexible = false;
 };
 
 }

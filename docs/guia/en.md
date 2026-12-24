@@ -57,7 +57,7 @@ TikTok only has a chat while you are live. The app checks every minute whether y
 - {Naturales}: more voices, downloaded one by one.
 - {De tu equipo}: the ones your system already has.
 - {Compactas, ya incluidas}: they speak over 100 languages, but they sound robotic.
-- {Automática} uses the best one you have in the app's language.
+- {Automática} reads each message with the best voice you have in that language.
 
 The voices are computer generated. Tell your viewers if someone could mistake them for a person.
 

@@ -57,7 +57,7 @@ TikTok n'a un chat que pendant un direct. L'application vérifie chaque minute s
 - {Naturales} : d'autres voix, à télécharger une par une.
 - {De tu equipo} : celles que ton système a déjà.
 - {Compactas, ya incluidas} : elles parlent plus de 100 langues, mais sonnent comme un robot.
-- {Automática} utilise la meilleure que tu as dans la langue de l'application.
+- {Automática} lit chaque message avec la meilleure voix que tu as dans cette langue.
 
 Les voix sont générées par ordinateur. Dis-le sur ta chaîne si quelqu'un peut les prendre pour une personne.
 
