@@ -315,6 +315,26 @@ impl App {
     pub fn a_fuente(&mut self, clave: &str, id: &str, f: impl FnOnce(&mut Value)) {
         self.cambio_en(clave, |d| por_id_mut(lista(d, "fuentes"), id).map(f));
     }
+    /// Cambia el nombre de una escena, de un elemento de la escena a la vista o de una fuente. Sirve mientras se escribe: todo se deshace de una vez.
+    pub fn renombrar(&mut self, id: &str, nombre: &str) {
+        let n = nombre.trim();
+        if n.is_empty() {
+            return;
+        }
+        let clave = format!("nombre{id}");
+        if por_id(self.doc.l("escenas"), id).is_some() {
+            return self.cambio_en(&clave, |d| drop(por_id_mut(lista(d, "escenas"), id).map(|e| e["nombre"] = n.into())));
+        }
+        let Some(e) = por_id(self.escena_vista().l("elementos"), id).cloned() else { return self.a_fuente(&clave, id, |f| f["nombre"] = n.into()) };
+        // Las partes de una misma pantalla tienen nombre propio; el resto comparte el de la fuente.
+        let f = e.s("fuente").to_string();
+        let propio = !e.s("nombre").is_empty() || self.fuente(&f).is_none() || self.doc.l("escenas").iter().any(|e| e.l("elementos").iter().filter(|x| x["fuente"] == f.as_str()).count() > 1);
+        if !propio {
+            return self.a_fuente(&clave, &f, |x| x["nombre"] = n.into());
+        }
+        let esc = self.escena_vista().s("id").to_string();
+        self.cambio_en(&clave, |d| if let Some(x) = por_id_mut(lista(d, "escenas"), &esc).and_then(|e| por_id_mut(lista(e, "elementos"), id)) { x["nombre"] = n.into() });
+    }
     /// Sube (1) o baja (-1) lo elegido una capa.
     pub fn subir(&mut self, paso: i64) {
         self.en_escena("", |l, sel| {

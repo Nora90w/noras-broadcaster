@@ -16,7 +16,10 @@ La lingua dell'app si cambia in {Ajustes}, {General}.
 |---|---|
 | Spostare una fonte | Trascinarla. Si aggancia da sola ai bordi e al centro |
 | Ingrandire o ridurre | Trascinare un angolo o un lato |
-| Mostrare solo una parte | Tenere **Maiusc** e trascinare un riquadro sulla fonte |
+| Allungare liberamente | Tenere **Maiusc** e trascinare un angolo o un lato |
+| Ritagliare | Tenere **Alt** e trascinare un angolo o un lato |
+| Mostrare solo una parte | Tenere **Alt** e trascinare un riquadro sulla fonte |
+| Cambiare un nome | Doppio clic sulla scena o sul suono. Per una fonte, clic destro e {Cambiar nombre} |
 | Mostrare due parti della stessa cosa, per esempio vita e inventario | Scegliere la prima parte, duplicare la fonte e scegliere l'altra |
 | Ruotare | Trascinare il punto in alto |
 | Annullare e ripetere | Ctrl+Z e Ctrl+Y |

@@ -239,7 +239,9 @@ pub fn formulario(a: &mut App, f: &mut Forma, pedir: Value, guardar: Guarda) {
         let k = k.clone();
         a.motor("boton", p, move |a, r| recibir(a, k, r));
     });
-    for x in campos.as_array().into_iter().flatten() {
+    // Lo que dice un texto va primero, para verlo sin bajar.
+    let (texto, resto): (Vec<_>, Vec<_>) = campos.as_array().into_iter().flatten().partition(|x| x["clave"] == "text");
+    for x in texto.into_iter().chain(resto) {
         campo(f, x, &valores, &poner, Some(&pulsar));
     }
 }
@@ -377,7 +379,7 @@ pub fn campo(f: &mut Forma, x: &Value, valores: &Value, poner: &Guarda, pulsar: 
                     let (cara, tam, neg) = (con_("face", pon.clone(), v.clone()), con_("size", pon.clone(), v.clone()), con_("flags", pon, v.clone()));
                     vec![entrada(v.s("face"), move |a, s| cara(a, s.into())), numero(v["size"].as_f64().unwrap_or(64.0), 6.0, 600.0, 64.0, move |a, x| tam(a, num(x.round()))).ancho(60.0), c("boton").t(t("Negrita")).si(flags & 1 == 1).ancho(78.0).al(move |a| neg(a, json!(flags ^ 1)))]
                 }
-                _ if x["modo"] == "largo" => vec![c("largo").v(v.as_str().unwrap_or("")).h(move |a, s| pon(a, s.into()))],
+                _ if x["modo"] == "largo" => vec![Celda { clase: "largo", ..viva(v.as_str().unwrap_or(""), move |a, s| pon(a, s.into())) }],
                 _ => vec![viva(v.as_str().unwrap_or(""), move |a, s| pon(a, s.into())).si(x["modo"] == "secreto")],
             };
             f.junto(l.into_iter().map(|y| if y.ayuda.is_empty() { y.ayuda(x.s("ayuda")) } else { y }).collect());
@@ -408,8 +410,15 @@ pub fn edicion(a: &mut App) -> Forma {
         return f;
     }
     let (s, e) = (a.fuente(&p.id).cloned(), a.elegido().cloned());
-    if let Some(s) = &s {
+    if let Some(s) = s.as_ref().filter(|_| p.clase != "propiedades") {
         f.una("titulo", s.s("nombre"));
+    }
+    if let (Some(s), "propiedades") = (&s, p.clase.as_str()) {
+        // El de lo elegido: las partes de una misma pantalla tienen nombre propio.
+        let uno = e.as_ref().filter(|e| e["fuente"] == s["id"]);
+        let nombre = uno.map(|e| e.s("nombre")).filter(|n| !n.is_empty()).unwrap_or(s.s("nombre"));
+        let id = uno.unwrap_or(s).s("id").to_string();
+        f.campo("Nombre", viva(nombre, move |a, v| a.renombrar(&id, v)));
     }
     match (p.clase.as_str(), &s, &e) {
         ("propiedades", Some(s), _) if s["tipo"] == "web" => web(a, &mut f, s),

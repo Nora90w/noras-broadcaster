@@ -16,7 +16,10 @@ Uygulamanın dili {Ajustes}, {General} bölümünden değişir.
 |---|---|
 | Bir kaynağı taşımak | Sürüklemek. Kenarlara ve ortaya kendiliğinden yapışır |
 | Büyütmek ya da küçültmek | Bir köşeyi ya da kenarı sürüklemek |
-| Yalnızca bir bölümü göstermek | **Shift** tuşunu basılı tutup kaynağın üzerinde bir kutu çizmek |
+| Serbestçe esnetmek | **Shift** tuşunu basılı tutup bir köşeyi ya da kenarı sürüklemek |
+| Kırpmak | **Alt** tuşunu basılı tutup bir köşeyi ya da kenarı sürüklemek |
+| Yalnızca bir bölümü göstermek | **Alt** tuşunu basılı tutup kaynağın üzerinde bir kutu çizmek |
+| Bir adı değiştirmek | Sahneye ya da sese çift tıklamak. Kaynakta sağ tık ve {Cambiar nombre} |
 | Aynı şeyin iki bölümünü göstermek, örneğin can ve envanter | İlk bölümü seçmek, kaynağı çoğaltmak ve diğerini seçmek |
 | Döndürmek | Üstteki noktayı sürüklemek |
 | Geri almak ve yinelemek | Ctrl+Z ve Ctrl+Y |

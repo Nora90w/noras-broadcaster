@@ -16,7 +16,10 @@ Die Sprache der App änderst du in {Ajustes}, {General}.
 |---|---|
 | Eine Quelle verschieben | Ziehen. Sie rastet an Rändern und Mitte ein |
 | Größer oder kleiner machen | An einer Ecke oder Seite ziehen |
-| Nur einen Teil zeigen | **Umschalt** halten und einen Rahmen über die Quelle ziehen |
+| Frei verzerren | **Umschalt** halten und an einer Ecke oder Seite ziehen |
+| Zuschneiden | **Alt** halten und an einer Ecke oder Seite ziehen |
+| Nur einen Teil zeigen | **Alt** halten und einen Rahmen über die Quelle ziehen |
+| Einen Namen ändern | Doppelklick auf die Szene oder den Ton. Bei einer Quelle Rechtsklick und {Cambiar nombre} |
 | Zwei Teile derselben Sache zeigen, etwa Leben und Inventar | Den ersten Teil wählen, die Quelle duplizieren und den anderen wählen |
 | Drehen | Am Punkt oben ziehen |
 | Rückgängig und wiederholen | Strg+Z und Strg+Y |

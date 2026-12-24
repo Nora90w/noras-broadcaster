@@ -14,6 +14,17 @@ test('la esquina contraria no se mueve al estirar girado', () => {
   }
 })
 test('estirar desde una esquina conserva la proporción', () => { const n = g.estirar(E(), 4, 900, 500); near(n.w / n.h, 2); assert.ok(n.w === 800) })
+test('tirar de un lado estira la imagen hasta el borde', () => {
+  const s = { w: 1280, h: 960 }, e = E({ x: 0, y: 0, w: 1440, h: 1080 }), de = g.paraEstirar(e, s, 3)
+  const r = g.imagen({ ...de, ...g.estirar(de, 3, 1920, 500, false) }, s)
+  assert.deepEqual([r.x, r.y, r.w, r.h], [0, 0, 1920, 1080])
+  assert.equal(g.paraEstirar(e, s, 4), e)
+  assert.equal(g.paraEstirar({ ...e, encaje: 'llenar' }, s, 3).encaje, 'llenar')
+  const l = g.estirar(g.paraEstirar(e, s, 4, true), 4, 1920, 700, true)
+  assert.deepEqual([l.w, l.h], [1920, 700])
+  const n = g.paraEstirar({ ...e, h: 810, encaje: 'llenar' }, s, 4, true)
+  assert.deepEqual([n.w, n.h, n.arr, n.aba, n.encaje], [1440, 810, 120, 120, 'estirar'])
+})
 test('elegir una parte recorta justo esa zona', () => {
   const s = { w: 1920, h: 1080 }, e = E({ x: 0, y: 0, w: 960, h: 540 })
   assert.deepEqual(g.parte(e, s, 100, 50, 300, 150), { x: 100, y: 50, w: 200, h: 100, izq: 200, arr: 100, der: 1320, aba: 780 })

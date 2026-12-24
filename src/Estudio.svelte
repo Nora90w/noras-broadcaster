@@ -151,7 +151,7 @@
       </div>
       <button class="icono" title={t('Deshacer')} aria-label={t('Deshacer')} disabled={!app.deshacer} onclick={deshacer}><Icono n="deshacer" /></button>
       <button class="icono" title={t('Rehacer')} aria-label={t('Rehacer')} disabled={!app.rehacer} onclick={rehacer}><Icono n="rehacer" /></button>
-      <button class="icono" class:si={app.eligiendo} title={t('Elegir una parte de la pantalla. También sirve Shift y arrastrar.')} aria-label={t('Elegir una parte')} onclick={() => (app.eligiendo = !app.eligiendo)}><Icono n="recorte" /></button>
+      <button class="icono" class:si={app.eligiendo} title={t('Elegir una parte de la pantalla. También sirve Alt y arrastrar.')} aria-label={t('Elegir una parte')} onclick={() => (app.eligiendo = !app.eligiendo)}><Icono n="recorte" /></button>
       <button class="icono" title={t('Paneles y guías')} aria-label={t('Paneles y guías')} onclick={menuVer}><Icono n="ojo" /></button>
       <span class="crece"></span>
       {#if app.nueva}<button class="principal" disabled={bajando !== null || enMarcha('')} title={enMarcha('') ? t('Detén la transmisión o la grabación antes de actualizar.') : app.nueva.notas} onclick={actualizar}>{bajando !== null ? t('Descargando {0} %', Math.round(bajando * 100)) : t('Actualizar a la {0}', app.nueva.version)}</button>{/if}

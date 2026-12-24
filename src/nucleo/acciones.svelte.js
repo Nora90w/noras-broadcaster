@@ -206,6 +206,11 @@ export const menuColocar = () => ({ text: t('Colocar'), items: [
   '-', ...[['Girar 90 grados', 'girar'], ['Espejo horizontal', 'espejo'], ['Espejo vertical', 'volteo']].map(([n, k]) => paso(n, () => colocar(k))), '-', paso('Quitar recorte y giro', () => colocar('reiniciar')),
 ] })
 export const menuOrden = () => ({ text: t('Orden'), items: [paso('Traer al frente', () => alFrente(true)), paso('Subir', () => subir(1)), paso('Bajar', () => subir(-1)), paso('Enviar al fondo', () => alFrente(false))] })
+/** Cambia el nombre de una fuente o de un elemento. Las partes de una misma pantalla tienen nombre propio; el resto comparte el de la fuente. */
+export function renombrar(i, f, v) {
+  v = v.trim()
+  if (v) cambio((d) => { if (i && (i.nombre || !f || d.escenas.some((x) => x.elementos.filter((q) => q.fuente === f.id).length > 1))) i.nombre = v; else f.nombre = v }, 'nombre' + (i ?? f).id)
+}
 export function menuElemento() {
   const e = elegido()
   if (!e) return menuAgregar()
@@ -213,6 +218,8 @@ export function menuElemento() {
   menu([
     f && { text: t('Propiedades'), f: () => (app.panel = { clase: 'propiedades', fuente: f.id }) },
     f && { text: t('Filtros'), f: () => (app.panel = { clase: 'filtros', fuente: f.id }) },
+    f?.tipo.startsWith('text_') && { text: t('Cambiar texto'), f: () => (app.panel = { clase: 'propiedades', fuente: f.id }) },
+    !n && { text: t('Cambiar nombre'), f: () => (app.nombrando = e.id) },
     { text: t('Posición y recorte'), f: () => (app.panel = { clase: 'posicion' }) },
     '-',
     menuColocar(), menuOrden(),

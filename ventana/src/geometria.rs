@@ -112,6 +112,21 @@ pub fn mover(sel: &[Caja], otros: &[Caja], ancho: f64, alto: f64, dx: f64, dy: f
     let guias = gx.map(|g| [g, 0.0, g, alto]).into_iter().chain(gy.map(|g| [0.0, g, ancho, g])).collect();
     (mx, my, guias)
 }
+/// Al tirar de un lado, o de cualquier tirador con Shift (`libre`), la imagen lo sigue: el cuadro parte de lo que se ve de la imagen y pasa a estirarla.
+/// En una esquina sin Shift queda igual, y si la fuente llena su cuadro recortando, también en un lado.
+pub fn para_estirar(e: &Caja, s: Tam, i: usize, libre: bool) -> Caja {
+    let (a, b, _) = TIRADORES[i];
+    if e.encaje == 2 || !libre && ((a != 0.5 && b != 0.5) || e.encaje == 1) {
+        return *e;
+    }
+    let [x, y, w, h, kx, ky] = e.imagen(s);
+    if e.encaje == 1 {
+        // Lo que ya quedaba fuera del cuadro sigue fuera.
+        let (rx, ry) = (((w - e.w) / 2.0 / kx).round(), ((h - e.h) / 2.0 / ky).round());
+        return Caja { izq: e.izq + rx, der: e.der + rx, arr: e.arr + ry, aba: e.aba + ry, encaje: 2, ..*e };
+    }
+    Caja { x, y, w, h, encaje: 2, ..*e }
+}
 /// Cambia el tamaño desde un tirador. La esquina contraria no se mueve aunque esté girado.
 pub fn estirar(e: &Caja, i: usize, x: f64, y: f64, libre: bool) -> Caja {
     let ((a, b, _), (lx, ly)) = (TIRADORES[i], e.local(x, y));
@@ -214,6 +229,27 @@ mod tests {
         }
         let n = estirar(&E, 4, 900., 300., false);
         cerca(n.w / n.h, 2.0);
+    }
+    #[test]
+    fn un_lado_estira_la_imagen() {
+        // Una pantalla 4:3 a todo el alto de un lienzo 16:9 llega hasta el borde derecho.
+        let (e, s) = (Caja { x: 0., y: 0., w: 1440., h: 1080., ..E }, Some((1280., 960.)));
+        let n = estirar(&para_estirar(&e, s, 3, false), 3, 1920., 500., false);
+        assert_eq!((n.x, n.y, n.w, n.h, n.encaje), (0., 0., 1920., 1080., 2));
+        let [x, y, w, h, ..] = n.imagen(s);
+        assert_eq!((x, y, w, h), (0., 0., 1920., 1080.));
+        // Con franjas negras dentro del cuadro, parte de la imagen y no del cuadro.
+        let n = para_estirar(&Caja { w: 1920., ..e }, s, 3, false);
+        assert_eq!((n.x, n.w), (240., 1440.));
+        // Las esquinas y las fuentes que llenan su cuadro no cambian.
+        assert_eq!(para_estirar(&e, s, 4, false), e);
+        assert_eq!(para_estirar(&Caja { encaje: 1, ..e }, s, 3, false).encaje, 1);
+        // Con Shift, la esquina estira a lo ancho y a lo alto por separado.
+        let n = estirar(&para_estirar(&e, s, 4, true), 4, 1920., 700., true);
+        assert_eq!((n.w, n.h, n.encaje), (1920., 700., 2));
+        // Una fuente que llena su cuadro no salta: conserva fuera lo que ya no se veía.
+        let n = para_estirar(&Caja { encaje: 1, h: 810., ..e }, s, 4, true);
+        assert_eq!((n.w, n.h, n.arr, n.aba, n.izq, n.encaje), (1440., 810., 120., 120., 0., 2));
     }
     #[test]
     fn el_iman_pega_al_borde_y_al_centro() {

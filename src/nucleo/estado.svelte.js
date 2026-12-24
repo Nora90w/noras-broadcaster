@@ -9,7 +9,7 @@ export const app = $state({
   avisos: [], sistema: '', version: '',
   mensajes: [], sucesos: [], social: { conexiones: {}, voces: [] },
   guardados: { perfil: {}, coleccion: {} }, pregunta: null, nueva: null, temporizador: 0, completa: false,
-  lienzo: 'h', previa: {}, elegidos: [], panel: null, creando: '', pagina: null, tapada: 0, deshacer: 0, rehacer: 0, eligiendo: false,
+  lienzo: 'h', previa: {}, elegidos: [], panel: null, creando: '', pagina: null, tapada: 0, deshacer: 0, rehacer: 0, eligiendo: false, nombrando: null,
 })
 export const uid = () => Math.random().toString(36).slice(2, 9)
 /** Lo que llega muchas veces por segundo no pasa por Svelte: cada quien lo dibuja directo. */

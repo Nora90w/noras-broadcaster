@@ -244,11 +244,15 @@ fn peso(a: &App, id: &str) -> f64 {
 
 // ---- Lo que se toca
 fn tocar(a: &mut App, zona: &str, cual: &str, valor: &str, en: (i32, i32)) {
+    // Tocar otra cosa termina el cambio de nombre: lo escrito ya está guardado.
+    if a.nombrando != cual && !valor.starts_with("nombre:") {
+        a.nombrando.clear();
+    }
     if !matches!(zona, "pregunta" | "opciones") && !escribe(a, zona, cual) {
         ventana::con_ventana(|v| v.invoke_soltar_teclado());
     }
     // Al terminar de cambiar un nombre, los atajos vuelven a ser de la ventana.
-    if matches!(zona, "escenas" | "fuentes") && (valor == "listo" || valor.starts_with("nombre:")) {
+    if matches!(zona, "escenas" | "fuentes" | "mezclador") && valor == "listo" {
         ventana::con_ventana(|v| v.invoke_soltar_teclado());
     }
     if let Some(z) = ZONAS.iter().find(|z| **z == zona && zona != "opciones") {
@@ -304,6 +308,9 @@ fn tocar(a: &mut App, zona: &str, cual: &str, valor: &str, en: (i32, i32)) {
         "mezclador" => match valor.split_once(':').unwrap_or((valor, "")) {
             ("mas", _) => menus::agregar_sonido(a, en),
             ("menu", _) => menus::sonido(a, cual, en),
+            ("doble", _) => a.nombrando = cual.into(),
+            ("nombre", n) => a.renombrar(cual, n),
+            ("listo", _) => a.nombrando.clear(),
             ("mudo", _) => a.a_fuente("", cual, |f| f["audio"]["mudo"] = (!f["audio"].si("mudo")).into()),
             ("vol", v) => {
                 let b: f64 = v.parse().unwrap_or(1.0);
@@ -347,7 +354,7 @@ fn clase_de(a: &App, zona: &str, donde: &str) -> &'static str {
 }
 /// Si lo tocado es un lugar donde se escribe, que conserva el teclado.
 fn escribe(a: &App, zona: &str, donde: &str) -> bool {
-    matches!(clase_de(a, zona, donde), "entrada" | "largo" | "clave" | "tecla" | "color") || matches!(zona, "escenas" | "fuentes") && !a.nombrando.is_empty()
+    matches!(clase_de(a, zona, donde), "entrada" | "largo" | "clave" | "tecla" | "color") || matches!(zona, "escenas" | "fuentes" | "mezclador") && !a.nombrando.is_empty()
 }
 /// «ca|x» (Ctrl, Alt y la tecla) como lo guarda la app: «Control+Alt+KeyX». Vacío es borrar; nada, que falta la tecla.
 fn atajo(v: &str) -> Option<String> {
@@ -416,7 +423,7 @@ fn escenas(a: &mut App, id: &str, valor: &str, en: (i32, i32)) {
         ("menos", _) => a.quitar_escena(&vista),
         ("menu", _) => menus::escena(a, if id.is_empty() { &vista } else { id }, en),
         ("doble", _) => a.nombrando = id.into(),
-        ("nombre", n) => if !n.trim().is_empty() { a.cambio(|d| drop(por_id_mut(lista(d, "escenas"), id).map(|e| e["nombre"] = n.trim().into()))) },
+        ("nombre", n) => a.renombrar(id, n),
         ("listo", _) => a.nombrando.clear(),
         ("lleva", n) => {
             let l: Vec<String> = a.escenas_de(&a.lienzo).iter().filter(|e| !e.si("esGrupo")).map(|e| e.s("id").into()).collect();
@@ -460,15 +467,7 @@ fn fuentes(a: &mut App, id: &str, valor: &str, en: (i32, i32)) {
             if a.fuente(f).is_some() { a.abrir_panel("propiedades", f) } else { a.abrir_panel("posicion", "") }
         }
         ("listo", _) => a.nombrando.clear(),
-        ("nombre", n) => {
-            // Las partes de una misma pantalla tienen nombre propio; el resto comparte el de la fuente.
-            let (n, f) = (n.trim(), uno.s("fuente").to_string());
-            if n.is_empty() {
-                return;
-            }
-            let propio = !uno.s("nombre").is_empty() || a.fuente(&f).is_none() || a.doc.l("escenas").iter().any(|e| e.l("elementos").iter().filter(|x| x["fuente"] == f.as_str()).count() > 1);
-            if propio { cambia(a, "nombre", n.into()) } else { a.a_fuente("", &f, |x| x["nombre"] = n.into()) }
-        }
+        ("nombre", n) => a.renombrar(id, n),
         ("ctrl", _) => if a.elegidos.iter().any(|x| x == id) { a.elegidos.retain(|x| x != id) } else { a.elegidos.push(id.into()) },
         (q, _) => {
             a.nombrando.clear();
@@ -543,7 +542,7 @@ pub fn pintar(a: &mut App) {
     } else {
         hojas.push(("pagina", ajustes::pagina(a)));
     }
-    if a.nombrando.is_empty() == false && !a.doc.l("escenas").iter().any(|e| e["id"] == a.nombrando || e.l("elementos").iter().any(|x| x["id"] == a.nombrando)) {
+    if a.nombrando.is_empty() == false && !a.doc.l("escenas").iter().any(|e| e["id"] == a.nombrando || e.l("elementos").iter().any(|x| x["id"] == a.nombrando)) && a.fuente(&a.nombrando).is_none() {
         a.nombrando.clear();
     }
     T.with(|x| {
@@ -648,7 +647,7 @@ fn mostrar(a: &App, x: &mut Todo, v: &Ventana) {
     x.canales.poner(suenan.iter().map(|f| {
         let v = f["audio"]["volumen"].as_f64().unwrap_or(1.0);
         let db = 20.0 * v.max(1e-9).log10();
-        CanalUi { id: s(f.s("id")), texto: s(f.s("nombre")), db: if v <= 0.0 { "−∞ dB".into() } else { format!("{db:.1} dB").replace('-', "−").into() }, v: if v <= 0.0 { 0.0 } else { (1.0 + db / 60.0).max(0.0) as f32 }, mudo: f["audio"].si("mudo"), oye: f["audio"].n("escuchar") > 0.0 }
+        CanalUi { id: s(f.s("id")), texto: s(f.s("nombre")), db: if v <= 0.0 { "−∞ dB".into() } else { format!("{db:.1} dB").replace('-', "−").into() }, v: if v <= 0.0 { 0.0 } else { (1.0 + db / 60.0).max(0.0) as f32 }, mudo: f["audio"].si("mudo"), oye: f["audio"].n("escuchar") > 0.0, edita: a.nombrando == f.s("id") }
     }).collect());
     let orden: Vec<String> = suenan.iter().map(|f| f.s("id").into()).collect();
     if x.orden != orden {

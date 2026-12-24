@@ -1,6 +1,6 @@
 <script>
   import { app, cambio, rapidos, tieneSonido } from '../nucleo/estado.svelte.js'
-  import { agregarFuente, menu } from '../nucleo/acciones.svelte.js'
+  import { agregarFuente, menu, renombrar } from '../nucleo/acciones.svelte.js'
   import { TIPO } from '../nucleo/documento.js'
   import { t } from '../nucleo/idioma.svelte.js'
   import Icono from '../nucleo/Icono.svelte'
@@ -27,6 +27,7 @@
       { text: t('Propiedades'), f: () => (app.panel = { clase: 'propiedades', fuente: f.id }) },
       { text: t('Filtros'), f: () => (app.panel = { clase: 'filtros', fuente: f.id }) },
       { text: t('Balance, retraso y pistas'), f: () => (app.panel = { clase: 'audio', fuente: f.id }) },
+      { text: t('Cambiar nombre'), f: () => (app.nombrando = f.id) },
       '-',
       ...[[0, 'No escucharlo'], [1, 'Escucharlo solo yo'], [2, 'Escucharlo y transmitirlo']].map(([v, n]) => ({ text: t(n), checked: (a.escuchar ?? 0) === v, f: () => poner({ escuchar: v }) })),
       '-',
@@ -39,7 +40,10 @@
 <div class="lista">
   {#each lista as f (f.id)}
     <div class="canal" class:mudo={f.audio.mudo} role="group" aria-label={f.nombre} oncontextmenu={(v) => { v.preventDefault(); opciones(f) }}>
-      <div class="fila"><span class="corta crece">{f.nombre}</span>{#if f.audio.escuchar}<span class="tenue" title={t('Lo estás escuchando')}><Icono n="oreja" t={13} /></span>{/if}<span class="tenue cifra">{db(f.audio.volumen)}</span></div>
+      <div class="fila">{#if app.nombrando === f.id}
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="crece" type="text" autofocus value={f.nombre} aria-label={t('Nombre')} onblur={(v) => { app.nombrando = null; renombrar(null, f, v.target.value) }} onkeydown={(v) => { v.stopPropagation(); if (v.key === 'Enter') v.target.blur() }} />
+      {:else}<span class="corta crece" role="presentation" ondblclick={() => (app.nombrando = f.id)}>{f.nombre}</span>{/if}{#if f.audio.escuchar}<span class="tenue" title={t('Lo estás escuchando')}><Icono n="oreja" t={13} /></span>{/if}<span class="tenue cifra">{db(f.audio.volumen)}</span></div>
       <div class="medidor"><i bind:this={barras[f.id]}></i></div>
       <div class="fila">
         <button class="icono" title={f.audio.mudo ? t('Activar sonido') : t('Silenciar')} aria-label={f.audio.mudo ? t('Activar sonido') : t('Silenciar')} aria-pressed={!!f.audio.mudo} onclick={() => cambio(() => (f.audio.mudo = !f.audio.mudo))}><Icono n={f.audio.mudo ? 'mudo' : 'sonido'} /></button>

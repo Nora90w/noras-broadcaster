@@ -16,7 +16,10 @@ O idioma do app muda em {Ajustes}, {General}.
 |---|---|
 | Mover uma fonte | Arrastar. Ela gruda sozinha nas bordas e no centro |
 | Aumentar ou diminuir | Arrastar um canto ou um lado |
-| Mostrar só uma parte | Segurar **Shift** e arrastar um quadro sobre a fonte |
+| Esticar à vontade | Segurar **Shift** e arrastar um canto ou um lado |
+| Recortar | Segurar **Alt** e arrastar um canto ou um lado |
+| Mostrar só uma parte | Segurar **Alt** e arrastar um quadro sobre a fonte |
+| Mudar um nome | Clique duplo na cena ou no som. Em uma fonte, clique direito e {Cambiar nombre} |
 | Mostrar duas partes da mesma coisa, como vida e inventário | Escolher a primeira parte, duplicar a fonte e escolher a outra |
 | Girar | Arrastar o ponto de cima |
 | Desfazer e refazer | Ctrl+Z e Ctrl+Y |

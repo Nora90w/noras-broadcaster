@@ -143,6 +143,9 @@ impl App {
         match que {
             "baja" => {
                 crate::menus::cerrar();
+                if !std::mem::take(&mut self.nombrando).is_empty() {
+                    crate::ventana::con_ventana(|v| v.invoke_soltar_teclado());
+                }
                 self.baja(&h, v);
             }
             "mueve" => self.mueve(&h, v),
@@ -191,7 +194,9 @@ impl App {
         }
         let escena = self.escena_vista().s("id").to_string();
         let base = |que, e: &Value| Tomado { que, escena: escena.clone(), e: e.clone(), i: 0, x, y, sel: vec![], otros: vec![], clave: uid(), lejos: false };
-        if v.si("shift") || self.eligiendo {
+        // Shift nunca recorta: estira. Alt recorta desde un tirador y, fuera de ellos, elige una parte.
+        let agarra = uno.as_ref().is_some_and(|e| !e.si("fijo") && g::tirador(&Caja::de(e), x, y, k).is_some());
+        if v.si("alt") && !agarra || self.eligiendo {
             let todos = self.escena_vista().l("elementos");
             let e = uno.filter(|e| Caja::de(e).dentro(x, y)).or_else(|| todos.iter().rev().find(|e| e.on() && Caja::de(e).dentro(x, y) && self.tam(e).is_some()).cloned());
             let Some(e) = e else {
@@ -203,7 +208,7 @@ impl App {
         }
         if let Some(e) = uno.filter(|e| !e.si("fijo")) {
             if let Some(i) = g::tirador(&Caja::de(&e), x, y, k) {
-                let que = if i == g::GIRO { Que::Giro } else if v.si("alt") { Que::Recorte } else { Que::Tamano };
+                let que = if i == g::GIRO { Que::Giro } else if v.si("alt") && !v.si("shift") { Que::Recorte } else { Que::Tamano };
                 self.vista.tomado = Some(Tomado { i, ..base(que, &e) });
                 return;
             }
@@ -233,9 +238,10 @@ impl App {
             let uno = self.elegido().filter(|e| self.elegidos.len() == 1 && !e.si("fijo") && h.lienzo["id"] == self.lienzo).map(Caja::de);
             let i = uno.and_then(|e| g::tirador(&e, x, y, k));
             self.vista.cursor = match i {
-                _ if self.eligiendo || v.si("shift") => "cruz",
+                _ if self.eligiendo => "cruz",
                 Some(g::GIRO) => "mano",
                 Some(i) => if uno.unwrap().giro != 0.0 { "mover" } else { g::TIRADORES[i].2 },
+                None if v.si("alt") => "cruz",
                 None => if self.tocado(h, x, y).is_some() { "mover" } else { "" },
             }
             .into();
@@ -285,7 +291,13 @@ impl App {
             }
             Que::Tamano => {
                 let pega = |p: f64, n: f64| [(bordes, 0.0), (bordes, n), (centro, n / 2.0)].iter().find(|(si, l)| iman && e.giro == 0.0 && *si && (p - l).abs() * k < fuerza).map_or(p, |x| x.1);
-                cambios.push((tm.e["id"].clone(), cuadro(&g::estirar(&e, tm.i, pega(x, lw), pega(y, lh), v.si("shift") || e.encaje == 2))));
+                let libre = v.si("shift");
+                let de = g::para_estirar(&e, self.tam(&tm.e), tm.i, libre);
+                let mut c = cuadro(&g::estirar(&de, tm.i, pega(x, lw), pega(y, lh), libre));
+                // También al soltar Shift a medio camino, para volver a como estaba.
+                let encaje = if de.encaje != e.encaje { json!("estirar") } else { tm.e.get("encaje").cloned().unwrap_or(json!("dentro")) };
+                encima(&mut c, json!({ "encaje": encaje, "izq": num(de.izq), "arr": num(de.arr), "der": num(de.der), "aba": num(de.aba) }));
+                cambios.push((tm.e["id"].clone(), c));
             }
         }
         self.cambio_en(&tm.clave, |d| {
@@ -317,5 +329,31 @@ impl App {
         self.avisar_con("Parte creada. Arrástrala a su lugar.", false, Some((t("Ocultar el resto"), Rc::new(move |a: &mut App| {
             a.cambio(|d| por_id_mut(lista(d, "escenas"), &esc).and_then(|e| por_id_mut(lista(e, "elementos"), &viejo)).map(|e| e["on"] = false.into()));
         }))));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn arrastrar_el_lado_derecho_llena_lo_negro() {
+        let mut a = App::default();
+        a.lienzo = "h".into();
+        a.doc = json!({ "interfaz": { "iman": true, "iman_fuerza": 10, "iman_bordes": true }, "fuentes": [{ "id": "p", "tipo": "monitor_capture" }],
+            "lienzos": [{ "id": "h", "w": 1920, "h": 1080, "on": true, "escena": "e" }],
+            "escenas": [{ "id": "e", "lienzo": "h", "elementos": [crate::documento::elemento("p", 0., 0., 1440., 1080.)] }] });
+        a.tamanos.insert("p".into(), (1280., 960.));
+        a.elegidos = vec![a.doc["escenas"][0]["elementos"][0].s("id").into()];
+        let h = a.hojas()[0].id.clone();
+        a.vista.zonas.insert(h.clone(), [0, 0, 960, 540]);
+        for (que, x) in [("baja", 1440), ("mueve", 1700), ("mueve", 1912), ("sube", 1912)] {
+            a.raton(&json!({ "vista": h, "que": que, "x": x, "y": 540, "boton": 0 }));
+        }
+        let e = &a.doc["escenas"][0]["elementos"][0];
+        assert_eq!((e.n("x"), e.n("y"), e.n("w"), e.n("h"), e.s("encaje")), (0., 0., 1920., 1080., "estirar"));
+        // Deshacer lo deja como estaba, de una vez.
+        a.volver(false);
+        let e = &a.doc["escenas"][0]["elementos"][0];
+        assert_eq!((e.n("w"), e.s("encaje")), (1440., "dentro"));
     }
 }

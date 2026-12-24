@@ -190,6 +190,12 @@ pub fn elemento(a: &mut App, en: (i32, i32)) {
             l.push(it(n, move |a| a.abrir_panel(k, &f)));
         }
     }
+    if a.fuente(&f).is_some_and(|x| x.s("tipo").starts_with("text_")) {
+        let f = f.clone();
+        l.push(it("Cambiar texto", move |a| a.abrir_panel("propiedades", &f)));
+    }
+    let n = e.s("id").to_string();
+    l.push(it("Cambiar nombre", move |a| a.nombrando = n.clone()).si(a.elegidos.len() == 1));
     let g = f.clone();
     l.extend([it("Posición y recorte", move |a| a.abrir_panel("posicion", &g)), raya(), colocar(a), orden(a), raya(), it("Elegir una parte", |a| a.eligiendo = true), it("Duplicar", App::duplicar), it("Copiar", App::copiar), it("Pegar", |a| a.pegar(false)).si(!a.portapapeles.is_empty())]);
     if a.elegidos.len() > 1 {
@@ -286,7 +292,8 @@ pub fn sonido(a: &mut App, id: &str, en: (i32, i32)) {
         let id = id.to_string();
         l.push(it(n, move |a| a.abrir_panel(k, &id)));
     }
-    l.push(raya());
+    let n = id.to_string();
+    l.extend([it("Cambiar nombre", move |a| a.nombrando = n.clone()), raya()]);
     for (v, n) in [(0, "No escucharlo"), (1, "Escucharlo solo yo"), (2, "Escucharlo y transmitirlo")] {
         let id = id.to_string();
         l.push(it(n, move |a| a.a_fuente("", &id, |f| f["audio"]["escuchar"] = json!(v))).marca(f["audio"].n("escuchar") == v as f64));

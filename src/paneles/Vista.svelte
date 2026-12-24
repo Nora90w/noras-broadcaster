@@ -76,14 +76,16 @@
       return menuElemento()
     }
     if (app.doc.interfaz.bloqueo) { const e = tocado(v.x, v.y); return (app.elegidos = e ? [e.id] : []) }
-    if (v.shift || app.eligiendo) {
+    // Shift nunca recorta: estira. Alt recorta desde un tirador y, fuera de ellos, elige una parte.
+    const agarra = uno && !uno.fijo && g.tirador(uno, v.x, v.y, k) !== null
+    if ((v.alt && !agarra) || app.eligiendo) {
       const e = uno && g.dentro(uno, v.x, v.y) ? uno : [...escena.elementos].reverse().find((e) => e.on !== false && g.dentro(e, v.x, v.y) && app.tamanos[e.fuente]?.w)
       if (!e) { app.eligiendo = false; return avisar(t('Empieza a arrastrar sobre una pantalla, juego o cámara.')) }
       return (tomado = { que: 'parte', e: $state.snapshot(e), x: v.x, y: v.y })
     }
     if (uno && !uno.fijo) {
       const i = g.tirador(uno, v.x, v.y, k)
-      if (i !== null) return (tomado = { que: i === 'giro' ? 'giro' : v.alt ? 'recorte' : 'tamano', i, id: uno.id, e: $state.snapshot(uno), clave: uid() })
+      if (i !== null) return (tomado = { que: i === 'giro' ? 'giro' : v.alt && !v.shift ? 'recorte' : 'tamano', i, id: uno.id, e: $state.snapshot(uno), clave: uid() })
     }
     const e = tocado(v.x, v.y)
     if (!e) return v.ctrl || ((app.elegidos = []), (app.panel = null))
@@ -95,7 +97,7 @@
     if (!tomado || v.boton !== 0) {
       const uno = activos.length === 1 && !activos[0].fijo ? activos[0] : null
       const i = uno ? g.tirador(uno, v.x, v.y, k) : null
-      cursor = app.eligiendo || v.shift ? 'cruz' : i === 'giro' ? 'mano' : i !== null ? (uno.giro ? 'mover' : g.TIRADORES[i][2]) : tocado(v.x, v.y) ? 'mover' : ''
+      cursor = app.eligiendo || (v.alt && i === null) ? 'cruz' : i === 'giro' ? 'mano' : i !== null ? (uno.giro ? 'mover' : g.TIRADORES[i][2]) : tocado(v.x, v.y) ? 'mover' : ''
       return
     }
     const T = tomado, busca = (d, id) => d.escenas.find((e) => e.id === escena.id)?.elementos.find((e) => e.id === id)
@@ -119,7 +121,9 @@
     else {
       let { x, y } = v
       if (iman && !T.e.giro) { const pega = (p, n) => [...(ui.iman_bordes ? [0, n] : []), ...(ui.iman_centro ? [n / 2] : [])].find((l) => Math.abs(p - l) * k < ui.iman_fuerza) ?? p; x = pega(x, lienzo.w); y = pega(y, lienzo.h) }
-      n = g.estirar(T.e, T.i, x, y, v.shift || T.e.encaje === 'estirar')
+      const de = g.paraEstirar(T.e, app.tamanos[T.e.fuente], T.i, v.shift)
+      // El encaje va siempre: al soltar Shift a medio camino vuelve a como estaba.
+      n = { ...g.estirar(de, T.i, x, y, v.shift), encaje: de.encaje, izq: de.izq, der: de.der, arr: de.arr, aba: de.aba }
     }
     for (const q of ['x', 'y', 'w', 'h']) if (q in n) n[q] = Math.round(n[q])
     cambio((d) => { const e = busca(d, T.id); if (e) Object.assign(e, n) }, T.clave)

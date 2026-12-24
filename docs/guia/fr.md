@@ -16,7 +16,10 @@ La langue de l'application se change dans {Ajustes}, {General}.
 |---|---|
 | Déplacer une source | La faire glisser. Elle s'aligne seule sur les bords et le centre |
 | Agrandir ou réduire | Faire glisser un coin ou un côté |
-| Montrer seulement une partie | Garder **Maj** et tracer un cadre sur la source |
+| Étirer librement | Garder **Maj** et faire glisser un coin ou un côté |
+| Rogner | Garder **Alt** et faire glisser un coin ou un côté |
+| Montrer seulement une partie | Garder **Alt** et tracer un cadre sur la source |
+| Changer un nom | Double-clic sur la scène ou le son. Pour une source, clic droit et {Cambiar nombre} |
 | Montrer deux parties de la même chose, par exemple la vie et l'inventaire | Choisir la première partie, dupliquer la source et choisir l'autre |
 | Tourner | Faire glisser le point du haut |
 | Annuler et rétablir | Ctrl+Z et Ctrl+Y |

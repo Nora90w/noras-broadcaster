@@ -22,7 +22,7 @@ export struct ItemMenu { texto: string, marca: bool, no: bool, raya: bool, sub: 
 export struct CeldaUi { clase: string, texto: string, valor: string, ayuda: string, num: float, min: float, max: float, paso: float, si: bool, no: bool, ancho: length, color: color }
 export struct LineaUi { celdas: [CeldaUi], sangria: length, junto: bool }
 export struct UnoUi { id: string, texto: string, si: bool, vivo: bool, apagado: bool, edita: bool, i1: string, i2: string }
-export struct CanalUi { id: string, texto: string, db: string, v: float, mudo: bool, oye: bool }
+export struct CanalUi { id: string, texto: string, db: string, v: float, mudo: bool, oye: bool, edita: bool }
 export struct DestinoUi { id: string, texto: string, sub: string, marca: color, on: bool, sale: bool, mal: bool, luz: int }
 export struct MensajeUi { id: string, quien: string, texto: string, sitio: string, color: color, oculto: bool }
 export struct DatoUi { n: string, v: string, p: float }
@@ -100,12 +100,12 @@ component Boton inherits Rectangle {
 // Texto que se escribe. Mientras tiene el teclado, lo que llega de afuera no lo pisa.
 component Entrada inherits Rectangle {
     in property <string> valor; in property <string> ayuda; in property <bool> viva; in property <bool> no; in property <bool> largo; in property <bool> clave; in property <bool> tomar;
-    property <string> puesto;
+    property <string> puesto; out property <string> antes;
     callback cambia(string); callback acepta(); callback escapa();
     height: largo ? 78px : 30px; border-radius: 6px; background: C.hondo; border-width: 1px; border-color: ti.has-focus ? C.verde : C.linea; opacity: no ? 0.5 : 1; clip: true;
     function guardar() { if ti.text != puesto { puesto = ti.text; root.cambia(ti.text); if !largo { puesto = valor; ti.text = valor; } } }
     changed valor => { if !ti.has-focus || !viva { ti.text = valor; puesto = valor; } }
-    init => { ti.text = valor; puesto = valor; if tomar { ti.focus(); ti.select-all(); } }
+    init => { ti.text = valor; puesto = valor; antes = valor; if tomar { ti.focus(); ti.select-all(); } }
     TouchArea { mouse-cursor: text; clicked => { ti.focus(); } }
     if ti.text == "" && ayuda != "": T { x: 9px; width: parent.width - 18px; height: 28px; text: ayuda; color: C.tenue; }
     ti := TextInput {
@@ -197,7 +197,7 @@ component Uno inherits Rectangle {
     a := TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down { if e.button == PointerEventButton.right { root.va("menu"); } else if e.button == PointerEventButton.left { root.va(e.modifiers.control ? "ctrl" : e.modifiers.shift ? "shift" : ""); } } else if e.kind == PointerEventKind.up && lleva { lleva = false; if salta != 0 { root.va("lleva:" + salta); } } else if e.kind == PointerEventKind.cancel { lleva = false; } } moved => { if self.pressed && abs(self.mouse-y - self.pressed-y) > 14px { lleva = true; } } double-clicked => { root.va("doble"); } }
     HorizontalLayout { padding-left: 9px; padding-right: 3px; spacing: 1px;
         if !u.edita: T { text: u.texto; color: u.si ? C.claro : C.texto; font-weight: u.si ? 600 : 400; opacity: u.apagado ? 0.5 : 1; horizontal-stretch: 1; }
-        if u.edita: Entrada { valor: u.texto; tomar: true; height: 28px; horizontal-stretch: 1; cambia(v) => { root.va("nombre:" + v); } acepta => { root.va("listo"); } escapa => { root.va("listo"); } }
+        if u.edita: n := Entrada { valor: u.texto; tomar: true; viva: true; height: 28px; horizontal-stretch: 1; cambia(v) => { root.va("nombre:" + v); } acepta => { root.va("listo"); } escapa => { root.va("nombre:" + n.antes); root.va("listo"); } }
         if u.i1 != "": VerticalLayout { alignment: center; Ic { d: 14px; n: u.i1; c: C.tenue; toca => { root.va("i1"); } } }
         if u.i2 != "": VerticalLayout { alignment: center; Ic { d: 14px; n: u.i2; c: C.tenue; toca => { root.va("i2"); } } }
     }
@@ -206,8 +206,9 @@ component Canal inherits Rectangle {
     in property <CanalUi> c; in property <float> nivel;
     function va(v: string, x: length, y: length) { D.tocar("mezclador", c.id, v, x, y); }
     height: 70px;
-    TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.va("menu", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } } }
-    T { x: 8px; y: 5px; height: 20px; width: parent.width - 90px; text: c.texto; opacity: c.mudo ? 0.5 : 1; }
+    TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.right { root.va("menu", self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } } double-clicked => { root.va("doble", 0px, 0px); } }
+    if !c.edita: T { x: 8px; y: 5px; height: 20px; width: parent.width - 90px; text: c.texto; opacity: c.mudo ? 0.5 : 1; }
+    if c.edita: n := Entrada { x: 4px; y: 1px; height: 26px; width: parent.width - 86px; valor: c.texto; tomar: true; viva: true; cambia(v) => { root.va("nombre:" + v, 0px, 0px); } acepta => { root.va("listo", 0px, 0px); } escapa => { root.va("nombre:" + n.antes, 0px, 0px); root.va("listo", 0px, 0px); } }
     T { x: parent.width - self.width - 8px; y: 5px; height: 20px; text: c.db; color: C.tenue; }
     if c.oye: Dibujo { x: parent.width - 80px; y: 8px; width: 13px; n: "oreja"; stroke: C.tenue; }
     Rectangle { x: 8px; y: 29px; width: parent.width - 16px; height: 6px; border-radius: 3px; background: C.hondo; clip: true; opacity: c.mudo ? 0.4 : 1;
@@ -340,7 +341,7 @@ export component Ventana inherits Window {
                 VerticalLayout { alignment: center; HorizontalLayout { spacing: 3px; for b in lienzos: Boton { height: 28px; texto: b.texto; si: b.si; ayuda: b.ayuda; toca(x, y) => { D.tocar("lienzo", b.id, "", x, y); } } } }
                 VerticalLayout { alignment: center; HorizontalLayout { spacing: 3px;
                     Ic { n: "deshacer"; no: !deshace; ayuda: D.t("Deshacer"); toca(x, y) => { D.tocar("barra", "deshacer", "", x, y); } } Ic { n: "rehacer"; no: !rehace; ayuda: D.t("Rehacer"); toca(x, y) => { D.tocar("barra", "rehacer", "", x, y); } }
-                    Ic { n: "recorte"; si: eligiendo; ayuda: D.t("Elegir una parte de la pantalla. También sirve Shift y arrastrar."); toca(x, y) => { D.tocar("barra", "parte", "", x, y); } } Ic { n: "ojo"; ayuda: D.t("Paneles y guías"); toca(x, y) => { D.tocar("barra", "ver", "", x, y); } } } }
+                    Ic { n: "recorte"; si: eligiendo; ayuda: D.t("Elegir una parte de la pantalla. También sirve Alt y arrastrar."); toca(x, y) => { D.tocar("barra", "parte", "", x, y); } } Ic { n: "ojo"; ayuda: D.t("Paneles y guías"); toca(x, y) => { D.tocar("barra", "ver", "", x, y); } } } }
                 T { text: D.ayuda; color: C.tenue; font-size: 12px; horizontal-stretch: 1; }
                 if version-nueva != "": VerticalLayout { alignment: center; Boton { height: 28px; fuerte: true; texto: version-nueva; no: !puede-actualizar; toca(x, y) => { D.tocar("barra", "actualizar", "", x, y); } } }
                 if estado != "": T { text: estado; color: C.tenue; }

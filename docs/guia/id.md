@@ -16,7 +16,10 @@ Bahasa aplikasi diganti di {Ajustes}, {General}.
 |---|---|
 | Memindahkan sumber | Seret. Sumber menempel sendiri ke tepi dan tengah |
 | Memperbesar atau memperkecil | Seret sudut atau sisinya |
-| Menampilkan sebagian saja | Tahan **Shift** lalu seret kotak di atas sumber |
+| Meregangkan sesuka hati | Tahan **Shift** lalu seret sudut atau sisinya |
+| Memotong | Tahan **Alt** lalu seret sudut atau sisinya |
+| Menampilkan sebagian saja | Tahan **Alt** lalu seret kotak di atas sumber |
+| Mengganti nama | Klik dua kali adegan atau suara. Untuk sumber, klik kanan lalu {Cambiar nombre} |
 | Menampilkan dua bagian dari hal yang sama, misalnya nyawa dan inventaris | Pilih bagian pertama, gandakan sumber, lalu pilih bagian lainnya |
 | Memutar | Seret titik di atas |
 | Urungkan dan ulangi | Ctrl+Z dan Ctrl+Y |

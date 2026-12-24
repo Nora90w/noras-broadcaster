@@ -16,7 +16,10 @@ You can change the app's language in {Ajustes}, {General}.
 |---|---|
 | Move a source | Drag it. It snaps to the edges and the center |
 | Make it bigger or smaller | Drag a corner or a side |
-| Show only a part | Hold **Shift** and drag a box over the source |
+| Stretch it freely | Hold **Shift** and drag a corner or a side |
+| Crop | Hold **Alt** and drag a corner or a side |
+| Show only a part | Hold **Alt** and drag a box over the source |
+| Change a name | Double-click the scene or the sound. For a source, right-click and {Cambiar nombre} |
 | Show two parts of the same thing, such as health and inventory | Pick the first part, duplicate the source and pick the other one |
 | Rotate | Drag the dot at the top |
 | Undo and redo | Ctrl+Z and Ctrl+Y |

@@ -16,7 +16,10 @@ Język aplikacji zmienisz w {Ajustes}, {General}.
 |---|---|
 | Przesunąć źródło | Przeciągam je. Samo przyciąga się do krawędzi i środka |
 | Powiększyć lub zmniejszyć | Przeciągam róg albo bok |
-| Pokazać tylko część | Trzymam **Shift** i zaznaczam ramką fragment źródła |
+| Rozciągnąć dowolnie | Trzymam **Shift** i przeciągam róg albo bok |
+| Przyciąć | Trzymam **Alt** i przeciągam róg albo bok |
+| Pokazać tylko część | Trzymam **Alt** i zaznaczam ramką fragment źródła |
+| Zmienić nazwę | Dwukrotne kliknięcie sceny lub dźwięku. Przy źródle prawy przycisk i {Cambiar nombre} |
 | Pokazać dwie części tego samego, na przykład życie i ekwipunek | Wybieram pierwszą część, duplikuję źródło i wybieram drugą |
 | Obrócić | Przeciągam punkt u góry |
 | Cofnąć i ponowić | Ctrl+Z i Ctrl+Y |

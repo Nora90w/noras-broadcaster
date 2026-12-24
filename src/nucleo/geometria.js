@@ -50,6 +50,18 @@ export function mover(sel, otros, W, H, dx, dy, tol, a = { bordes: true, centro:
   if (gy !== null) guias.push({ x1: 0, y1: gy, x2: W, y2: gy })
   return { dx: mx, dy: my, guias }
 }
+/** Al tirar de un lado, o de cualquier tirador con Shift (`libre`), la imagen lo sigue: el cuadro parte de lo que se ve de la imagen y pasa a estirarla. En una esquina sin Shift queda igual, y si la fuente llena su cuadro recortando, también en un lado. */
+export function paraEstirar(e, s, i, libre) {
+  const [a, b] = TIRADORES[i]
+  if (e.encaje === 'estirar' || (!libre && ((a !== 0.5 && b !== 0.5) || e.encaje === 'llenar'))) return e
+  const { x, y, w, h, kx, ky } = imagen(e, s)
+  if (e.encaje === 'llenar') {
+    // Lo que ya quedaba fuera del cuadro sigue fuera.
+    const rx = Math.round((w - e.w) / 2 / kx), ry = Math.round((h - e.h) / 2 / ky)
+    return { ...e, izq: e.izq + rx, der: e.der + rx, arr: e.arr + ry, aba: e.aba + ry, encaje: 'estirar' }
+  }
+  return { ...e, x, y, w, h, encaje: 'estirar' }
+}
 /** Cambia el tamaño desde un tirador. La esquina contraria no se mueve aunque esté girado. */
 export function estirar(e, i, x, y, libre) {
   const [a, b] = TIRADORES[i], [lx, ly] = local(e, x, y)

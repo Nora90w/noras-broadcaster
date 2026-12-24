@@ -16,7 +16,10 @@ El idioma de la app se cambia en {Ajustes}, {General}.
 |---|---|
 | Mover una fuente | Arrastrarla. Se pega sola a los bordes y al centro |
 | Agrandar o achicar | Arrastrar una esquina o un lado |
-| Mostrar solo una parte | Mantener **Shift** y arrastrar un cuadro sobre la fuente |
+| Estirar a tu gusto | Mantener **Shift** y arrastrar una esquina o un lado |
+| Recortar | Mantener **Alt** y arrastrar una esquina o un lado |
+| Mostrar solo una parte | Mantener **Alt** y arrastrar un cuadro sobre la fuente |
+| Cambiar un nombre | Doble clic en la escena o en el sonido. En una fuente, clic derecho y {Cambiar nombre} |
 | Mostrar dos partes de lo mismo, por ejemplo vida e inventario | Elegir la primera parte, duplicar la fuente y elegir la otra |
 | Girar | Arrastrar el punto de arriba |
 | Deshacer y rehacer | Ctrl+Z y Ctrl+Y |

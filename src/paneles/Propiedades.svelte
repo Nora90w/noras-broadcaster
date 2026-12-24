@@ -1,7 +1,7 @@
 <script>
   // Panel de la derecha: lo que se esté editando, sin tapar la vista previa.
   import { app, cambio, ajuste, avisar, fuente, lienzoActual, uid } from '../nucleo/estado.svelte.js'
-  import { elegido, moverEn, menu, colocar } from '../nucleo/acciones.svelte.js'
+  import { elegido, renombrar, moverEn, menu, colocar } from '../nucleo/acciones.svelte.js'
   import { SITIOS, codecPara } from '../nucleo/documento.js'
   import { t } from '../nucleo/idioma.svelte.js'
   import Formulario from './Formulario.svelte'
@@ -54,8 +54,10 @@
 {:else if p && (f || e)}
   <nav>{#each PESTANAS as [k, n]}<button aria-pressed={p.clase === k} onclick={() => (app.panel = { ...p, clase: k, fuente: f?.id })}>{t(n)}</button>{/each}</nav>
   <div class="cuerpo">
-    {#if f}<h3 class="corta">{f.nombre}</h3>{/if}
+    {#if f && p.clase !== 'propiedades'}<h3 class="corta">{f.nombre}</h3>{/if}
     {#if p.clase === 'propiedades' && f}
+      {@const uno = e?.fuente === f.id ? e : null}
+      <label class="campo">{t('Nombre')}<input type="text" value={uno?.nombre || f.nombre} oninput={(v) => renombrar(uno, f, v.target.value)} /></label>
       {#if f.tipo === 'web'}<Web {f} />{:else}<Formulario pedir={{ fuente: f.id }} guardar={(k, v) => cambio(() => (f.ajustes[k] = v), k + f.id)} />{/if}
       {#if tipo?.imagen && f.tipo !== 'web'}
         <label class="campo">{t('Viveza de los colores')} {Math.round((color?.on ? color.ajustes.saturation ?? 0 : 0) * 100)} %<input type="range" min="0" max="100" step="5" value={(color?.on ? color.ajustes.saturation ?? 0 : 0) * 100} oninput={(v) => viveza(+v.target.value)} /></label>
