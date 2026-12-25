@@ -34,3 +34,7 @@ Voces nuevas: tampoco vienen incluidas. Si las pides, la app descarga Supertonic
 https://huggingface.co/Supertone/supertonic-3). Se pueden usar gratis, también en directos con ingresos. La licencia prohíbe usarlas para
 engañar, hacerse pasar por otra persona o hacer daño, y pide decir que la voz la genera una computadora.
 Las hace hablar ONNX Runtime (MIT, Microsoft), que sí viene incluido.
+
+Palabras más usadas de cada idioma (para saber en cuál leer un mensaje): wordfreq, de Robyn Speer,
+https://github.com/rspeer/wordfreq, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Se modificó: solo las más
+usadas, sin las que son de otro idioma.

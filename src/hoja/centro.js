@@ -2,7 +2,7 @@
 // La ventana de adornos, si hace falta, solo muestra lo que este centro avisa (vista.svelte.js).
 import { twitch } from './twitch.js'
 import { kick } from './kick.js'
-import { decir, callar, lasVoces, alCambiarVoces, enQueIdioma } from '../nucleo/voz.js'
+import { decir, callar, calentar, lasVoces, alCambiarVoces, enQueIdioma } from '../nucleo/voz.js'
 import { agregados } from '../nucleo/idiomas.js'
 import { makeFilter, paraLeer } from './filtro.js'
 import { nuevaEncuesta, votar, participar, ganador, comando, rango } from './reglas.js'
@@ -37,6 +37,7 @@ export async function empezar() {
   poner(await invoke('datos_hoja'))
   alCambiarVoces(contar)
   setInterval(() => { if (anotar.length) invoke('anotar_chat', { lineas: anotar.splice(0).join('') }).catch(() => {}) }, 5000)
+  setInterval(() => { if (bot().leer && Object.values(c.conexiones).includes('Conectado')) calentar(bot()).catch(() => {}) }, 15000)
   setInterval(() => { if (c.encuesta?.abierta && c.encuesta.fin && Date.now() > c.encuesta.fin) { c.encuesta.abierta = false; contar() } }, 500)
 }
 /** Cuenta a la ventana principal cómo va todo. Se junta para no avisar por cada voto. */
@@ -134,13 +135,13 @@ function recibir(m) {
   }
 }
 function ejecutar(k) {
-  if (k.hace === 'decir') { const s = k.dato.replaceAll('{usuario}', k.user).replaceAll('{texto}', k.texto); if (!malo(s)) hablar(s, k.from) }
+  if (k.hace === 'decir') { const s = k.dato.replaceAll('{usuario}', k.user).replaceAll('{texto}', k.texto); if (!malo(s)) hablar(s, k.from, k.dato.replaceAll('{usuario}', '').replaceAll('{texto}', k.texto)) }
   else if (k.hace) invoke('accion', { nombre: k.hace, datos: k.dato ? { [k.hace === 'escena' ? 'escena' : k.hace === 'macro' ? 'id' : 'fuente']: k.dato } : {} }).catch(() => {})
 }
 export function suceso(e) {
   if (malo(e.user) || malo(e.texto ?? '')) e = { ...e, user: 'Alguien', texto: malo(e.texto ?? '') ? '' : e.texto }
   emit('suceso', e)
-  if (bot().leer && bot().eventos) hablar(`${e.user} ${e.texto}`, e.from)
+  if (bot().leer && bot().eventos) hablar(`${e.user} ${e.texto}`, e.from, e.texto) // el idioma lo da el texto, no el nombre
 }
 
 export function hablar(t, sitio, cuerpo, id) { decir(t, bot(), (e) => emit('motor', { ev: 'error', texto: `El bot no pudo hablar: ${e}` }), sitio, cuerpo, id) }

@@ -1,5 +1,5 @@
 //! Voces Supertonic 3: nueve voces, 31 idiomas, una sola descarga. Aquí el texto pasa a los números que entiende el modelo;
-//! el sonido lo hace `nora-voz` (motor/natural), que se abre para cada mensaje y se cierra.
+//! el sonido lo hace `nora-voz` (motor/natural), que queda abierto mientras se transmite o el chat habla.
 //! La licencia (OpenRAIL-M) permite usarlas gratis, también con ingresos, y pide avisar que la voz la genera una computadora.
 use serde_json::{json, Value};
 use std::path::Path;

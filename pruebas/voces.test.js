@@ -41,8 +41,29 @@ test('reconoce el idioma de mensajes cortos', () => {
   assert.equal(agregados('fr').dice, 'dit')
   assert.equal(agregados('ko').dice, '', 'si no sabe decirlo, solo dice el nombre')
 })
+test('un mensaje en español no se lee en otro idioma, y los de otros idiomas se reconocen', () => {
+  const { es, ...otros } = JSON.parse(readFileSync('pruebas/mensajes.json', 'utf8'))
+  assert.deepEqual(es.filter((t) => idiomaDe(t, 'es') !== 'es'), [])
+  for (const [id, l] of Object.entries(otros)) {
+    const mal = l.filter((t) => idiomaDe(t, 'es') !== id)
+    assert.ok(mal.length <= l.length * 0.15, `${id}: ${mal}`)
+    assert.deepEqual(l.filter((t) => idiomaDe(t, id) !== id), [], `${id} con la voz en ese idioma`)
+  }
+})
 test('cada voz compacta existe en los datos incluidos', { skip: !existsSync('src-tauri/bin/voz-linux') }, () => {
   const { stdout } = spawnSync('./espeak-ng', ['--path=.', '--voices'], { cwd: 'src-tauri/bin/voz-linux', encoding: 'utf8' })
   const hay = new Set(stdout.split('\n').map((l) => l.trim().split(/\s+/)[1])); assert.deepEqual(COMPACTAS.filter((c) => !hay.has(c)), [])
   for (const v of JSON.parse(readFileSync('src-tauri/src/voces.json', 'utf8'))) assert.ok(hay.has(compacta(v.idioma.split('-')[0])), v.idioma)
+})
+test('la voz nueva se abre antes del primer mensaje, y solo ella', async () => {
+  const pedidas = [], nuevas = { puestas: true, voces: [{ id: 'M2' }], idiomas: ['es'] }
+  globalThis.document = { documentElement: { lang: 'es' } }
+  globalThis.window = { __TAURI__: { nativo: true, event: { listen() {} }, core: { invoke: async (q) => (pedidas.push(q), q === 'voces' ? { compacta: true, naturales: [], nuevas } : q === 'voces_sistema' ? [{ name: 'Sabina', lang: 'es-MX' }] : null) } } }
+  const { calentar } = await import('../src/nucleo/voz.js')
+  await calentar({ voz: 'Sabina' })
+  await calentar({ voz: 'compacta:es-419' })
+  assert.ok(!pedidas.includes('calentar'))
+  await calentar({ voz: 'nueva:M2' })
+  await calentar({ voz: '' })
+  assert.equal(pedidas.filter((q) => q === 'calentar').length, 2)
 })

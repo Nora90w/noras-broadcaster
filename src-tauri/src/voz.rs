@@ -248,11 +248,12 @@ async fn wav(app: AppHandle, voz: String, texto: String, vel: f32) -> Result<Vec
     };
     tauri::async_runtime::spawn_blocking(move || sacar(callado(c), &texto)).await.map_err(|e| e.to_string())?
 }
-/// En Windows, sin ventana negra y con menos prioridad que el juego.
+/// En Windows, sin ventana negra. Con la prioridad de siempre: con menos, un juego que ocupa el procesador hacía hablar al bot varios
+/// segundos tarde. Son trabajos cortos, de dos hilos.
 #[cfg_attr(not(windows), allow(unused_mut))]
 fn callado(mut c: Command) -> Command {
     #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_4000);
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
     c
 }
 /// El programa de las voces nuevas, abierto. Abrirlo tarda más que decir un mensaje corto, así que se queda un rato por si llega otro.
@@ -270,7 +271,21 @@ impl Drop for Motor {
     }
 }
 static MOTOR_NUEVAS: Mutex<Option<Motor>> = Mutex::new(None);
-const CALLADO: Duration = Duration::from_secs(30);
+/// Con 30 segundos, en un chat tranquilo casi cada mensaje esperaba a que se abriera de nuevo.
+const CALLADO: Duration = Duration::from_secs(300);
+/// Lo deja abierto antes de que llegue un mensaje, y lo mantiene así. Se pide cada tanto mientras se transmite con el bot leyendo.
+pub fn calentar(app: &AppHandle) -> Result<(), String> {
+    let programa = compacta(app).join(natural::NVOZ);
+    if !programa.is_file() || !natural::puestas(&nuevas()) {
+        return Ok(());
+    }
+    let mut m = MOTOR_NUEVAS.lock().unwrap_or_else(|e| e.into_inner());
+    match m.as_mut() {
+        Some(m) => m.usado = Instant::now(),
+        None => *m = Some(abrir_nuevas(&programa)?),
+    }
+    Ok(())
+}
 
 fn de_nuevas(programa: &Path, pide: &str) -> Result<Vec<u8>, String> {
     let mut m = MOTOR_NUEVAS.lock().unwrap_or_else(|e| e.into_inner());
@@ -623,6 +638,30 @@ mod pruebas {
         }
         println!("{} voces e idiomas, {} fallas", decir.len(), mal.len());
         assert!(mal.is_empty(), "{mal:#?}");
+    }
+    /// Cuánto tarda en estar listo un mensaje con la voz cerrada y con la voz ya abierta. Pide las voces nuevas en XDG_CONFIG_HOME.
+    /// NORA_VOZ=<carpeta voz> PRUEBA_CASA=<carpeta con voces/nuevas> xvfb-run cargo test voz_a_tiempo -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    #[cfg(target_os = "linux")]
+    fn voz_a_tiempo() {
+        store::abrir(std::env::var("PRUEBA_CASA").unwrap().into());
+        let app = tauri::Builder::default().any_thread().build(tauri::generate_context!()).unwrap();
+        let h = app.handle().clone();
+        let decir = |t: &str| {
+            let a = Instant::now();
+            tauri::async_runtime::block_on(wav(h.clone(), "nueva:M2@es".into(), t.into(), 1.65)).unwrap();
+            a.elapsed()
+        };
+        let t = "Pedro90 dice: qué juego es ese, se ve muy bueno";
+        let cerrada = decir(t);
+        *MOTOR_NUEVAS.lock().unwrap() = None;
+        calentar(&h).unwrap();
+        assert!(MOTOR_NUEVAS.lock().unwrap().is_some());
+        std::thread::sleep(Duration::from_secs(8));
+        let abierta = decir(t);
+        println!("cerrada {cerrada:?}, abierta {abierta:?}");
+        assert!(abierta < cerrada);
     }
     /// Mensajes de chat cortos con la velocidad alta, en todas las voces nuevas y las descargadas, y un motor de Piper a medias.
     /// Usa la carpeta que dejó `todas_las_voces`; deja los WAV en `cortos`.

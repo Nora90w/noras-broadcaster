@@ -94,6 +94,7 @@ Las piezas de otros proyectos siguen siendo de sus autores, con sus propias lice
 
 - OBS Studio (GPL-2.0 o posterior), FFmpeg (GPL) y x264 (GPL).
 - Lista base de insultos: LDNOOBW, Shutterstock, CC BY 4.0. Se modificó: se quitaron palabras comunes en español e inglés y se agregaron otras.
+- Palabras más usadas de cada idioma, para saber en cuál leer un mensaje: [wordfreq](https://github.com/rspeer/wordfreq), de Robyn Speer, CC BY-SA 4.0. Se modificó: solo las más usadas, sin las que son de otro idioma. Se rehace con `docs/frecuentes.py`.
 - Los selectores para leer chats salen de Social Stream Ninja, de Steve Seguin (GPL-3.0).
 
 OBS es una marca de OBS Project. Esta app no está afiliada a OBS Project.

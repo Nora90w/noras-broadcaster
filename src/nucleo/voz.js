@@ -96,6 +96,11 @@ async function seguir(alFallar) {
   }
   hablando = false
 }
+/** Abre la voz antes de que llegue un mensaje: abrirla en ese momento hace hablar tarde al bot. Las demás voces no lo necesitan. */
+export async function calentar(b = {}) {
+  await miradas
+  if (nativo && plan('', b.voz, idioma(), { windows: lasVoces(), naturales: propias.naturales.filter((x) => x.puesta), compacta: propias.compacta, nuevas: propias.nuevas }, idioma())[0]?.startsWith('nueva:')) await invoke('calentar')
+}
 /** `sitio` es la plataforma de donde viene: se turnan entre ellas. */
 export function decir(t, b = {}, alFallar, sitio, cuerpo, id) {
   if (!fila.entrar({ t, b, cuerpo, id }, sitio, b.espera ?? 6)) return false

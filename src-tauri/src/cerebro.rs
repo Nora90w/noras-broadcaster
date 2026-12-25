@@ -170,6 +170,12 @@ async fn orden(app: &AppHandle, que: &str, d: Value) -> Result<Value, String> {
         "voces" => Ok(voz::voces(app.clone())),
         "voces_sistema" => m::aparte(|| Ok(chat::voces_sistema())).await,
         "preparar" => voz::preparar(app, s("voz"), s("texto"), n("vel"), n("vol")).await.map(Value::from),
+        // Ocupa memoria: sin un directo en marcha, la voz se abre con el primer mensaje.
+        "calentar" if e().en_marcha("directo:") => {
+            let app = app.clone();
+            m::aparte(move || voz::calentar(&app)).await.map(nada)
+        }
+        "calentar" => Ok(Value::Null),
         "tocar" => voz::tocar(d["n"].as_u64().unwrap_or(0)).await.map(nada),
         "speak" => chat::speak(s("text"), n("rate"), n("volume"), d["voz"].as_str().map(String::from)).await.map(nada),
         "callar" => {
