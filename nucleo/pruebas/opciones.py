@@ -3,7 +3,6 @@ Uso: DISPLAY=:91 python3 opciones.py <motor> <carpeta de resultados> [codificado
 Con SOLO=clips prueba solo la repetición."""
 import json, os, subprocess, sys, time
 from fractions import Fraction as F
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../motor/pruebas"))
 from motor import Motor
 exe, out, enc = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), (sys.argv[3:] or ["obs_x264"])[0]
 os.makedirs(out, exist_ok=True)

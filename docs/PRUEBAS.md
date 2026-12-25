@@ -46,7 +46,7 @@ Pantalla de 1280x960 capturada con DXGI, lienzo 1920x1080 a 60 fps, NVENC H.264 
 
 Comprobado a la vista: vista previa con líneas, recorte, giro, foto. Falta: medir con un juego abierto y comparar con OBS en las mismas condiciones.
 
-En Linux (X11, sin tarjeta gráfica): `motor/pruebas/prueba.py` y `motor/pruebas/vista.py` pasan. Corregido: las escenas seguían vivas al cerrar y el motor terminaba con un fallo.
+En Linux (X11, sin tarjeta gráfica): `nucleo/pruebas/prueba.py` y `nucleo/pruebas/vista.py` pasan. Corregido: las escenas seguían vivas al cerrar y el motor terminaba con un fallo.
 
 ## 22 de diciembre de 2026: auditoría, 0.3.1
 
@@ -78,7 +78,7 @@ Sin probar: HEVC con tarjeta gráfica, RTMPS contra Twitch, KDE Wallet y estos c
 
 ## 22 de diciembre de 2026: menos trabajo mientras se juega
 
-`motor/pruebas/hoja.py`, Linux sin tarjeta gráfica, 4 núcleos, 30 fps, dos enlaces de 1080p, uno quieto y otro en movimiento. CPU de todo el motor, con el dibujo también en el procesador.
+`nucleo/pruebas/hoja.py`, Linux sin tarjeta gráfica, 4 núcleos, 30 fps, dos enlaces de 1080p, uno quieto y otro en movimiento. CPU de todo el motor, con el dibujo también en el procesador.
 
 | Escena | 0.3.1, CPU de un núcleo | Ahora | Copiado ahora |
 |---|---|---|---|
@@ -91,7 +91,7 @@ El motor de Windows compila y exporta la petición de la tarjeta de más potenci
 
 ## 22 de diciembre de 2026: salir de la app y volver
 
-`motor/pruebas/volver.py`, Linux con openbox y sin tarjeta gráfica. Ocho vueltas: minimizar, esperar unos 3 s y volver.
+`nucleo/pruebas/volver.py`, Linux con openbox y sin tarjeta gráfica. Ocho vueltas: minimizar, esperar unos 3 s y volver.
 
 | Tiempo hasta que la vista previa revive | 0.3.1 | Ahora |
 |---|---|---|
@@ -111,7 +111,7 @@ Sin probar: un directo real y las voces de Windows.
 
 ## 22 de diciembre de 2026: retraso de hasta 5 minutos
 
-`motor/pruebas/retraso.py` en Linux sin tarjeta gráfica, contra servidores RTMP locales. Mide cuánto tarda en llegar un cambio de color y descuenta lo que tarda sin retraso (unos 0,4 s).
+`nucleo/pruebas/retraso.py` en Linux sin tarjeta gráfica, contra servidores RTMP locales. Mide cuánto tarda en llegar un cambio de color y descuenta lo que tarda sin retraso (unos 0,4 s).
 
 | Prueba | Resultado |
 |---|---|
@@ -126,7 +126,7 @@ Sin probar: Windows, tarjetas gráficas y plataformas reales.
 
 ### Envío propio
 
-`ENVIO=propio` en `retraso.py`, y `motor/pruebas/envio.py`. Linux, x264, servidores locales (ffmpeg y nginx-rtmp).
+`ENVIO=propio` en `retraso.py`, y `nucleo/pruebas/envio.py`. Linux, x264, servidores locales (ffmpeg y nginx-rtmp).
 
 | Prueba | Resultado |
 |---|---|
@@ -402,13 +402,31 @@ Las naturales de idiomas que ya hablan las nuevas (24 de 39) no se ofrecen más;
 
 | Prueba | Resultado |
 |---|---|
-| `motor/pruebas/adaptar.py juntos`: dos destinos y el internet baja a la mitad durante 32 s | 1.0.0: 288 cuadros perdidos en cada uno. 1.0.1: 0, y los kbps vuelven a subir solos después |
+| `nucleo/pruebas/adaptar.py juntos`: dos destinos y el internet baja a la mitad durante 32 s | 1.0.0: 288 cuadros perdidos en cada uno. 1.0.1: 0, y los kbps vuelven a subir solos después |
 | `adaptar.py bajon`: dos destinos y un corte casi total de 4 s | Ninguno perdido, y la calidad no baja |
 | `adaptar.py dos`: solo un destino va lento | El otro sigue a 6 Mbps sin perder ninguno |
-| `adaptar.py tarda`: el servidor demora en contestar al empezar | La calidad no baja (en la primera 1.0.1 bajó al 70 % en un directo real, y ese cambio de kbps con NVENC funcionó sin cortes) |
+| `adaptar.py tarda`: el servidor demora en contestar al empezar | La calidad no baja (en la primera 1.0.1 bajó al 70 % en un directo real de las 21:02, y ese cambio de kbps con NVENC funcionó sin cortes) |
 | 3 s de tres clips de Fortnite (66 a 79 Mbps) comprimidos otra vez con x264 veryfast, SSIM | 8 Mbps: 0,887 a 0,925. 12: 0,924 a 0,952. 16: 0,943 a 0,965. 20: 0,954 a 0,972. **28 (repetición nueva): 0,968 a 0,981** |
 | Lo mismo con HEVC (x265 faster) | A 16 Mbps, igual que H.264 o peor: no ayuda y muchos programas no lo abren |
 | Página de TikTok apartada | Dibuja 4 veces por segundo, y al traerla a la pantalla vuelve a lo normal |
 
 
-**Botón Actualizar (Wine 9, 23 de diciembre):** una 1.0.0 compilada aparte, con el mismo código pero buscando en un servidor local, encontró la 1.0.1, bajó el parche, comprobó la firma y quedó con los 664 archivos iguales a los del instalador completo. En Wine la app no se volvió a abrir sola al terminar; en Windows 10, el mismo parche abierto a mano sí la volvió a abrir. Falta probar el botón contra GitHub.
+**Botón Actualizar (Wine 9, 23 de diciembre):** una 1.0.0 compilada aparte, con el mismo código pero buscando en un servidor local, encontró la 1.0.1, bajó el parche, comprobó la firma y quedó con los 664 archivos iguales a los del instalador completo. En Wine la app no se volvió a abrir sola al terminar: falta verlo en Windows.
+
+## Versión 1.0.4: solo el Motor de Nora (25 de diciembre de 2026)
+
+La app deja de traer el motor de OBS (libobs). Todo pasa por `nora-nucleo`. Si alguien tenía elegido OBS, la app abre igual con el Motor de Nora.
+
+| Prueba | Dónde | Resultado |
+|---|---|---|
+| Grabar en MP4, MKV, MOV, TS y FLV, 4 destinos RTMP, repetición, pausa, reposo, captura compartida, vista | Linux | Correcto |
+| Internet flojo (5 casos de `adaptar.py`), cortar y detener con retraso, retraso exacto de 20 s | Linux | Correcto |
+| App entera con un `estudio.json` que decía `motor: "obs"` | Linux | Abre, dibuja y mide |
+| Pruebas de la app: 52 de JavaScript, 26 de Rust y 6 de la ventana | Linux | Correcto |
+| De la 1.0.3 a la 1.0.4 con el parche y con el instalador completo | Wine | No queda ningún archivo del motor de OBS; de 665 a 404 archivos y de 106 a 96 MB |
+| Voz natural: memoria propia hablando | Linux | De 478 a 46 MB, con el sonido idéntico byte por byte |
+| Voz natural: convierte los modelos y habla | Wine | Correcto |
+
+La voz lee sus modelos desde el disco (formato ORT, `mmap`) en vez de copiarlos a la memoria. La primera vez los convierte en un proceso aparte, en 1 s aquí.
+
+Sin probar: esta versión en un Windows real, tarjetas AMD e Intel, y una cámara.

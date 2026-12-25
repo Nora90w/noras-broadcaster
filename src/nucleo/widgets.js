@@ -1,4 +1,4 @@
-// Catálogo de widgets: tamaño inicial y formulario. Usa los mismos campos que declara libobs.
+// Catálogo de widgets: tamaño inicial y formulario. Usa los mismos campos que declara el motor.
 const n = (clave, nombre, min, max, paso = 1, barra) => ({ clase: 'entero', clave, nombre, min, max, paso, barra })
 const l = (clave, nombre, de) => ({ clase: 'lista', clave, nombre, de: de.map(([v, nombre]) => ({ v, nombre })) })
 const x = (clave, nombre, modo) => ({ clase: 'texto', clave, nombre, modo })

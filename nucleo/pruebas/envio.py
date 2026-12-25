@@ -1,6 +1,6 @@
-"""Envío propio frente al de OBS: mismos datos, sonido a tiempo, servidores que rechazan, red lenta y RTMPS.
-Uso: DISPLAY=:91 python3 envio.py <nora-motor> <raíz de libobs> <carpeta de resultados> <prueba> [puerto]
-  iguales  dos destinos propios, uno de OBS y una grabación: mismos paquetes y misma separación de imagen y sonido
+"""Envío por RTMP: mismos datos, sonido a tiempo, servidores que rechazan, red lenta y RTMPS.
+Uso: DISPLAY=:91 python3 envio.py <nora-nucleo> <carpeta del motor> <carpeta de resultados> <prueba> [puerto]
+  iguales  tres destinos y una grabación: mismos paquetes y misma separación de imagen y sonido
   fallas   puerto cerrado, dirección mala, servidor que rechaza, y certificado que no es de confianza
   lenta    la red baja a 2 Mb/s durante 12 s y se recupera
   larga    40 s contra nginx-rtmp, que corta a quien no responde, por RTMP y RTMPS (con el certificado instalado)
@@ -18,8 +18,8 @@ m("estado", estado={"fps": FPS, "lienzos": [{"id": "h", "w": W, "h": H, "escena"
   "escenas": [{"id": "e", "lienzo": "h", "elementos": [{"id": "1", "fuente": "c", "x": 0, "y": 0, "w": W, "h": H}]}]})
 VIDEO = {"tipo": "obs_x264", "ajustes": {"rate_control": "CBR", "bitrate": 6000, "preset": "veryfast", "keyint_sec": 2}}  # con cuadros B
 if os.environ.get("CODIFICADOR", "obs_x264") != "obs_x264": VIDEO = {"tipo": os.environ["CODIFICADOR"], "ajustes": {"rate_control": "CBR", "bitrate": 6000, "preset": "p3", "keyint_sec": 2, "bf": 2}}
-def empezar(id, url, envio="propio", clave="k", **k):
-    m("iniciar", salida=id, lienzo="h", url=url, clave=clave, video=VIDEO, sonido={"bitrate": 160}, espera=1, envio=envio, **k)
+def empezar(id, url, clave="k", **k):
+    m("iniciar", salida=id, lienzo="h", url=url, clave=clave, video=VIDEO, sonido={"bitrate": 160}, espera=1, **k)
 def estados(id): return [e for e in m.events if e["ev"] == "salida" and e["salida"] == id]
 def hasta(id, estado, limite=20): return m.wait("salida", lambda e: e["salida"] == id and e["estado"] == estado, limite)
 def datos(id): return next((s for e in reversed(m.events) if e["ev"] == "datos" for s in e["salidas"] if s["salida"] == id), {})
@@ -33,14 +33,14 @@ def paquetes(archivo):
 if que == "iguales":
     ps = [recibir(n, f"{out}/{n}.mkv") for n in range(3)]; time.sleep(1.5)
     m("iniciar", salida="g", lienzo="h", clase="grabar", archivo=out + "/g.mkv", video=VIDEO, sonido={"bitrate": 160})
-    empezar("p0", f"rtmp://127.0.0.1:{puerto}/live"); empezar("o", f"rtmp://127.0.0.1:{puerto + 1}/live", "obs")
+    empezar("p0", f"rtmp://127.0.0.1:{puerto}/live"); empezar("o", f"rtmp://127.0.0.1:{puerto + 1}/live")
     time.sleep(3); empezar("p1", f"rtmp://127.0.0.1:{puerto + 2}/live", retraso=5)
     hasta("p1", "activa"); time.sleep(9)
     m("detener", salida="p0"); time.sleep(4)  # p1 pasa a llenar la cola: no debe perder nada
     for s in ("o", "p1", "g"): m("detener", salida=s)
     for s in ("p0", "o", "p1", "g"): hasta(s, "detenida")
     for p in ps: p.wait(10)
-    todo = {n: paquetes(f"{out}/{a}.mkv") for n, a in (("propio", 0), ("OBS", 1), ("propio con 5 s", 2), ("grabación", "g"))}
+    todo = {n: paquetes(f"{out}/{a}.mkv") for n, a in (("uno", 0), ("otro", 1), ("con 5 s", 2), ("grabación", "g"))}
     ref = todo["grabación"]
     for n, d in todo.items():
         desfase = {}

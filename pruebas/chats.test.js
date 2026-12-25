@@ -38,12 +38,11 @@ test('cada destino sale con un códec que acepta', () => {
   assert.equal(cambianCodec(d).length, 1)
   assert.equal(cambianCodec({ ...d, salida: { codec: 'h264' } }).length, 0)
 })
-test('la memoria del retraso suma una copia por destino', () => {
-  const d = { salida: { bitrate: 6000, audio: 160, retraso: 300 }, lienzos: [{ id: 'h' }, { id: 'v', bitrate: 3000 }], destinos: [{ on: true, lienzo: 'h' }, { on: true, lienzo: 'v' }, { on: false, lienzo: 'h' }] }
-  assert.equal(Math.round(memoriaRetraso(d)), 350)
+test('la memoria del retraso guarda una copia por compresión, con tope en la RAM', () => {
+  const d = { salida: { codec: 'h264', bitrate: 6000, audio: 160, retraso: 300 }, lienzos: [], destinos: [1, 2, 3, 4].map((id) => ({ id, on: true, lienzo: 'h', sitio: 'Kick', url: 'rtmps://a/app' })) }
+  assert.deepEqual(espacioRetraso(d), { ram: 64, disco: 167 })
+  // Lo que no va por RTMP espera entero en la RAM.
+  assert.equal(Math.round(memoriaRetraso({ ...d, destinos: [{ on: true, lienzo: 'h', sitio: 'Otro', url: 'srt://a' }] })), 231)
   assert.equal(memoriaRetraso({ ...d, salida: { ...d.salida, retraso: 0 } }), 0)
-  // El envío propio guarda una copia por compresión, con tope en la RAM.
-  const propio = { salida: { codec: 'h264', bitrate: 6000, audio: 160, retraso: 300, envio: 'propio' }, lienzos: [], destinos: [1, 2, 3, 4].map((id) => ({ id, on: true, lienzo: 'h', sitio: 'Kick', url: 'rtmps://a/app' })) }
-  assert.deepEqual(espacioRetraso(propio), { ram: 64, disco: 167 })
   assert.equal(minutos(300), '5:00'); assert.equal(minutos(65), '1:05')
 })

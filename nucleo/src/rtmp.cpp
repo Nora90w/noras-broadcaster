@@ -4,7 +4,7 @@
 #include <cstring>
 #include <curl/curl.h>
 #include <random>
-#include <util/platform.h>
+#include "biblioteca.h"
 #ifdef _WIN32
 #include <winsock2.h>
 #define poll WSAPoll
@@ -12,7 +12,7 @@
 #include <poll.h>
 #endif
 
-// libcurl se abre al usarla: si falta, la app sigue con el envío de OBS.
+// libcurl se abre al usarla: si falta, se avisa al empezar a transmitir.
 #define FUNCS(X) X(curl_global_init) X(curl_easy_init) X(curl_easy_setopt) X(curl_easy_perform) X(curl_easy_getinfo) X(curl_easy_send) X(curl_easy_recv) X(curl_easy_cleanup) X(curl_easy_strerror)
 #undef curl_easy_setopt
 #undef curl_easy_getinfo
@@ -26,11 +26,11 @@ struct Curl {
 		void *lib = nullptr;
 		for (const char *n : {"libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.dll", "libcurl"})
 			if (!lib)
-				lib = os_dlopen(n);
+				lib = open_library(n);
 		if (!lib)
 			return;
 		ok = true;
-#define X(n) ok = (n = reinterpret_cast<decltype(n)>(os_dlsym(lib, #n))) && ok;
+#define X(n) ok = (n = reinterpret_cast<decltype(n)>(symbol(lib, #n))) && ok;
 		FUNCS(X)
 #undef X
 		ok = ok && c_init();

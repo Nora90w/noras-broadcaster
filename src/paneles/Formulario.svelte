@@ -1,5 +1,5 @@
 <script>
-  // Pide a libobs el formulario de una fuente, filtro, transición o codificador, y manda los cambios al documento.
+  // Pide al motor el formulario de una fuente, filtro, transición o codificador, y manda los cambios al documento.
   import { app, motor, avisar } from '../nucleo/estado.svelte.js'
   import Campo from './Campo.svelte'
   let { pedir, guardar } = $props()

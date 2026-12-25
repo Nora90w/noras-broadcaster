@@ -173,7 +173,7 @@ async fn traer_nuevas(app: &AppHandle) -> Result<(), String> {
     let mut listo = 0.0;
     for (a, sha, mb) in natural::ARCHIVOS {
         let f = dir.join(a);
-        if !f.is_file() {
+        if !natural::esta(&dir, a) {
             let b = bajar(&format!("{}onnx/{a}", natural::BASE), sha, |n| {
                 let p = ((listo + n as f64 / 1e6) / natural::MB * 100.0).min(99.0) as i32;
                 if ultimo.swap(p, Relaxed) != p {
@@ -304,6 +304,13 @@ fn de_nuevas(programa: &Path, pide: &str) -> Result<Vec<u8>, String> {
     r
 }
 fn abrir_nuevas(programa: &Path) -> Result<Motor, String> {
+    // Una sola vez, un par de segundos: convierte los modelos recién bajados, o los que dejó una versión anterior, para que hablar
+    // ocupe diez veces menos memoria.
+    if natural::por_preparar(&nuevas()) {
+        let mut c = Command::new(programa);
+        c.args([".", "preparar"]).current_dir(nuevas()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        let _ = callado(c).status();
+    }
     let mut c = Command::new(programa);
     // Rutas relativas, por lo mismo que Piper.
     c.args([".", natural::PASOS]).current_dir(nuevas()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());

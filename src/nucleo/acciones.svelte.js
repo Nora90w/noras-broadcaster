@@ -62,7 +62,7 @@ export function usarFuente(id) {
   cambio((d) => d.escenas.find((x) => x.id === escenaVista().id).elementos.push(e))
   app.elegidos = [e.id]
 }
-/** Llena las listas que libobs deja en blanco (pantalla, cámara, ventana) con la primera opción real. */
+/** Llena las listas que el motor deja en blanco (pantalla, cámara, ventana) con la primera opción real. */
 async function elegirPrimero(tipo, ajustes) {
   try {
     const r = await motor('opciones', { tipo, ajustes })

@@ -1,5 +1,8 @@
 // Hace hablar las voces nuevas (Supertonic 3). Queda abierto mientras el chat habla, porque abrir los modelos tarda más que decir
 // un mensaje corto; la app lo cierra cuando pasa un rato callado, y entonces no gasta memoria.
+// Los modelos (400 MB) se leen del disco a medida que hacen falta, sin copiarlos a la memoria: así ocupa unos 45 MB en vez de 480, y si
+// el equipo necesita esa memoria, el sistema la recupera sola. Para eso se guardan una vez en el formato .ort de ONNX Runtime.
+// nora-voz <carpeta> preparar: hace solo esa conversión.
 // nora-voz <carpeta> <pasos>. Por la entrada, cada mensaje: «voz.bin velocidad trozos» y luego un trozo de texto por línea, ya
 // convertido en números. Por la salida, un WAV por mensaje. Se cierra al terminar la entrada. La app prepara los números en src-tauri/src/natural.rs.
 #include <algorithm>
@@ -8,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <random>
 #include <sstream>
@@ -16,6 +20,11 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 #include "onnxruntime_c_api.h"
 
@@ -53,17 +62,93 @@ template <class T> Value tensor(std::vector<T> &d, std::vector<int64_t> shape)
 	check(api->CreateTensorWithDataAsOrtValue(memory, d.data(), d.size() * sizeof(T), shape.data(), shape.size(), sizeof(T) == 8 ? ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &x.v));
 	return x;
 }
+namespace fs = std::filesystem;
+static OrtEnv *env;
+static OrtSessionOptions *options(const std::vector<std::pair<const char *, const char *>> &more)
+{
+	OrtSessionOptions *o;
+	check(api->CreateSessionOptions(&o));
+	check(api->SetIntraOpNumThreads(o, 2));
+	check(api->AddSessionConfigEntry(o, "session.intra_op.allow_spinning", "0")); // sin gastar procesador mientras espera
+	check(api->DisableCpuMemArena(o));
+	for (auto &[k, v] : more)
+		check(api->AddSessionConfigEntry(o, k, v));
+	return o;
+}
+/// Deja «nombre.ort» y borra «nombre.onnx», que ya no hace falta. Se escribe con otro nombre: si se corta, no queda un modelo a medias.
+static void prepare(const fs::path &ort)
+{
+	fs::path from = ort, half = ort;
+	from.replace_extension(".onnx"), half.replace_extension(".mitad");
+	std::error_code e;
+	if (!fs::exists(from, e))
+		return;
+	if (!fs::exists(ort, e)) {
+		OrtSessionOptions *o = options({{"session.save_model_format", "ORT"}});
+		// Solo mejoras que sirven en cualquier procesador: el archivo puede acabar en otro equipo.
+		check(api->SetSessionGraphOptimizationLevel(o, ORT_ENABLE_EXTENDED));
+		check(api->SetOptimizedModelFilePath(o, half.c_str()));
+		OrtSession *s;
+		check(api->CreateSession(env, from.c_str(), o, &s));
+		api->ReleaseSession(s);
+		api->ReleaseSessionOptions(o);
+		fs::rename(half, ort, e);
+		if (e)
+			return;
+	}
+	fs::remove(from, e);
+}
+/// Un archivo visto como memoria, solo para leer.
+static const void *map(const fs::path &file, size_t &size)
+{
+	std::error_code e;
+	size = size_t(fs::file_size(file, e));
+	if (e || !size)
+		return nullptr;
+#ifdef _WIN32
+	HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+	if (f == INVALID_HANDLE_VALUE)
+		return nullptr;
+	HANDLE m = CreateFileMappingW(f, nullptr, PAGE_READONLY, 0, 0, nullptr);
+	const void *p = m ? MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
+	if (m)
+		CloseHandle(m);
+	CloseHandle(f);
+	return p;
+#else
+	int f = open(file.c_str(), O_RDONLY);
+	void *p = f < 0 ? MAP_FAILED : mmap(nullptr, size, PROT_READ, MAP_SHARED, f, 0);
+	close(f);
+	return p == MAP_FAILED ? nullptr : p;
+#endif
+}
+static void unmap(const void *p, [[maybe_unused]] size_t size)
+{
+#ifdef _WIN32
+	UnmapViewOfFile(p);
+#else
+	munmap(const_cast<void *>(p), size);
+#endif
+}
 struct Model {
 	OrtSession *s = nullptr;
 	char *out = nullptr;
-	Model(OrtEnv *env, OrtSessionOptions *o, const std::string &file)
+	Model(OrtSessionOptions *o, const fs::path &ort)
 	{
-#ifdef _WIN32
-		std::wstring f(file.begin(), file.end()); // la carpeta llega como ruta relativa y sin tildes
-#else
-		const std::string &f = file;
-#endif
-		check(api->CreateSession(env, f.c_str(), o, &s));
+		size_t size;
+		if (const void *data = map(ort, size)) {
+			if (OrtStatus *bad = api->CreateSessionFromArray(env, data, size, o, &s)) {
+				// Dañado o de otra versión: se quita, y la app ofrece bajarlo de nuevo.
+				fprintf(stderr, "%s\n", api->GetErrorMessage(bad));
+				unmap(data, size);
+				std::error_code e;
+				fs::remove(ort, e);
+				exit(6);
+			}
+		} else { // sin convertir, por ejemplo si no cupo en el disco: habla igual, con más memoria
+			fs::path from = ort;
+			check(api->CreateSession(env, from.replace_extension(".onnx").c_str(), options({}), &s));
+		}
 		OrtAllocator *a;
 		check(api->GetAllocatorWithDefaultOptions(&a));
 		check(api->SessionGetOutputName(s, 0, a, &out));
@@ -91,16 +176,18 @@ int main(int n, char **a)
 	_setmode(_fileno(stdin), _O_BINARY);
 	_setmode(_fileno(stdout), _O_BINARY);
 #endif
-	OrtEnv *env;
-	OrtSessionOptions *o;
 	check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "voz", &env));
 	check(api->DisableTelemetryEvents(env));
-	check(api->CreateSessionOptions(&o));
-	check(api->SetIntraOpNumThreads(o, 2));
-	check(api->AddSessionConfigEntry(o, "session.intra_op.allow_spinning", "0")); // sin gastar procesador mientras espera
-	check(api->DisableCpuMemArena(o));
+	const fs::path folder(dir); // llega como ruta relativa y sin tildes
+	const char *files[] = {"duration_predictor.ort", "text_encoder.ort", "vector_estimator.ort", "vocoder.ort"};
+	if (std::string(a[2]) == "preparar") {
+		for (const char *f : files)
+			prepare(folder / f);
+		return 0;
+	}
+	OrtSessionOptions *o = options({{"session.use_ort_model_bytes_directly", "1"}, {"session.use_ort_model_bytes_for_initializers", "1"}});
 	check(api->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &memory));
-	Model duration(env, o, dir + "/duration_predictor.onnx"), text(env, o, dir + "/text_encoder.onnx"), vector(env, o, dir + "/vector_estimator.onnx"), voice(env, o, dir + "/vocoder.onnx");
+	Model duration(o, folder / files[0]), text(o, folder / files[1]), vector(o, folder / files[2]), voice(o, folder / files[3]);
 
 	for (std::string head; std::getline(std::cin, head);) {
 		std::istringstream h(head);

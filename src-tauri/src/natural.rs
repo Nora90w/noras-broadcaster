@@ -1,5 +1,5 @@
 //! Voces Supertonic 3: nueve voces, 31 idiomas, una sola descarga. Aquí el texto pasa a los números que entiende el modelo;
-//! el sonido lo hace `nora-voz` (motor/natural), que queda abierto mientras se transmite o el chat habla.
+//! el sonido lo hace `nora-voz` (voz/nora-voz.cpp), que queda abierto mientras se transmite o el chat habla.
 //! La licencia (OpenRAIL-M) permite usarlas gratis, también con ingresos, y pide avisar que la voz la genera una computadora.
 use serde_json::{json, Value};
 use std::path::Path;
@@ -31,8 +31,17 @@ pub const VOCES: [(&str, &str, &str); 9] = [
 ];
 pub const IDIOMAS: [&str; 31] = ["en", "ko", "ja", "ar", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hi", "hr", "hu", "id", "it", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi"];
 
+/// Un modelo ya bajado. `nora-voz` lo guarda una vez como .ort, que se lee del disco sin ocupar memoria, y borra el .onnx.
+pub fn esta(dir: &Path, archivo: &str) -> bool {
+    let f = dir.join(archivo);
+    f.is_file() || (archivo.ends_with(".onnx") && f.with_extension("ort").is_file())
+}
+/// Quedan modelos sin convertir.
+pub fn por_preparar(dir: &Path) -> bool {
+    puestas(dir) && ARCHIVOS.iter().any(|a| a.0.ends_with(".onnx") && dir.join(a.0).is_file())
+}
 pub fn puestas(dir: &Path) -> bool {
-    ARCHIVOS.iter().all(|a| dir.join(a.0).is_file()) && VOCES.iter().all(|v| dir.join(format!("{}.bin", v.0)).is_file())
+    ARCHIVOS.iter().all(|a| esta(dir, a.0)) && VOCES.iter().all(|v| dir.join(format!("{}.bin", v.0)).is_file())
 }
 pub fn lista(dir: &Path) -> Value {
     json!({ "puestas": puestas(dir), "mb": MB, "idiomas": IDIOMAS, "voces": VOCES.map(|v| json!({ "id": v.0, "nombre": v.1 })) })

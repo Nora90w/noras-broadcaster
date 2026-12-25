@@ -12,7 +12,7 @@ public:
 	explicit Rtmp(const std::atomic<bool> &stop) : stop(stop) {}
 	~Rtmp() { close(); }
 	Rtmp(const Rtmp &) = delete;
-	/// Hay libcurl en este equipo. Sin ella, la app sigue con el envío de OBS.
+	/// Hay libcurl en este equipo. Sin ella no se puede transmitir por RTMP.
 	static bool available();
 	/// Conecta y pide publicar. Vuelve cuando el servidor acepta; si no, deja el motivo en `error`.
 	/// Con `publish` en falso solo comprueba que el servidor responda, sin iniciar nada en el canal.

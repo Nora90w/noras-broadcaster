@@ -1,5 +1,5 @@
 """Cuánto tarda la vista previa en revivir al volver a la app, y cuánto espera la app al motor.
-Pide un gestor de ventanas (openbox) y xdotool. Uso: DISPLAY=:91 python3 volver.py <nora-motor> <raíz de libobs> <carpeta de resultados>"""
+Pide un gestor de ventanas (openbox) y xdotool. Uso: DISPLAY=:91 python3 volver.py <nora-nucleo> <carpeta del motor> <carpeta de resultados>"""
 import ctypes, os, subprocess, sys, time
 from motor import Motor
 

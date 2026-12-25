@@ -1,6 +1,6 @@
 // Transmisiones, grabaciones y repetición. Las salidas iguales comparten un solo codificador.
 #include "salidas.h"
-#include "../../motor/src/rtmp.h"
+#include "rtmp.h"
 #include <algorithm>
 #include <ctime>
 #include <filesystem>

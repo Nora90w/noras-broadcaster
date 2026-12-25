@@ -1,5 +1,5 @@
 """Capturas iguales comparten una sola por dentro, y «escuchar solo yo» no llega a la grabación.
-Uso: DISPLAY=:91 python3 compartir.py <nora-motor> <raíz de libobs> <carpeta de resultados>"""
+Uso: DISPLAY=:91 python3 compartir.py <nora-nucleo> <carpeta del motor> <carpeta de resultados>"""
 import copy, os, re, subprocess, sys, time
 from motor import Motor
 
@@ -19,6 +19,10 @@ def capturas():
     return len(re.findall(r"^.*SYSV.*$", open(f"/proc/{m.p.pid}/maps").read(), re.M))
 def pon(): m("estado", estado=copy.deepcopy(state)); return capturas()
 def ver(que, n, bien): n -= base; print("bien" if n == bien else "MAL", que, n); assert n == bien
+# Sin nadie mirando ni grabando, el motor descansa y no captura: se graba para que las capturas trabajen.
+video = {"tipo": "obs_x264", "ajustes": {"rate_control": "CBR", "bitrate": 1000, "preset": "ultrafast"}}
+m("estado", estado=state)
+for l in "hv": m("iniciar", salida=l, lienzo=l, clase="archivo", archivo=f"{out}/{l}.mkv", video=video, sonido={"bitrate": 160})
 lleno = state["fuentes"]; state["fuentes"] = lleno[3:]; base = pon(); state["fuentes"] = lleno
 ver("tres iguales", pon(), 1)
 state["fuentes"][1]["ajustes"]["cut_left"] = 100
@@ -29,7 +33,6 @@ state["fuentes"].pop(0); state["escenas"][0]["elementos"].pop(0)
 ver("se borró la primera", pon(), 1)
 tam = {k for e in m.events if e["ev"] == "tamanos" for k in e["de"]}
 print("tamaños de", sorted(tam))
-video = {"tipo": "obs_x264", "ajustes": {"rate_control": "CBR", "bitrate": 1000, "preset": "ultrafast"}}
 for modo in (0, 1, 2):
     state["fuentes"][-1]["audio"]["escuchar"] = modo; pon()
     f = f"{out}/m{modo}.mkv"

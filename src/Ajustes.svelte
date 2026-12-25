@@ -117,7 +117,6 @@
       <p class="tenue">{t('Con otra ventana al frente, la vista previa baja a unos 10 cuadros por segundo, y el juego se copia solo las veces que el directo necesita. Lo que ven tus espectadores no baja.')}</p>
       {#if programada}<div class="campo">{t('¿La grabación se ve a tirones?')}<span class="tenue">{t('Windows tiene encendida la programación de GPU acelerada por hardware, que en algunos equipos traba la captura. Puedes apagarla y reiniciar.')}</span><button class="ancho" onclick={() => invoke('abrir_graficos').catch((e) => avisar(e, true))}>{t('Abrir la configuración de gráficos')}</button></div>{/if}
       <fieldset disabled={marcha}>
-        <div class="campo">{t('Motor de video')}<div class="tres">{#each [['obs', 'OBS', 'El de siempre'], ['propio', 'Motor de Nora', 'Nuevo y más liviano, en pruebas']] as [k, n, s]}<button aria-pressed={(d.salida.motor ?? 'obs') === k} onclick={() => ajuste((x) => (x.salida.motor = k))}><b>{t(n)}</b><small>{t(s)}</small></button>{/each}</div></div>
         <div class="campo">{t('Rendimiento')}<div class="tres">{#each [['ligero', 'Ultra ligero', '720p, 30 fps'], ['equilibrado', 'Equilibrado', '1080p, 60 fps'], ['alto', 'Alto rendimiento', '1080p, 60 fps, más calidad']] as [k, n, s]}<button aria-pressed={d.salida.ritmo === k} onclick={() => ritmo(k)}><b>{t(n)}</b><small>{t(s)}</small></button>{/each}</div></div>
         <label class="campo">{t('Bitrate de video (kbps)')}<input type="number" min="500" max="80000" step="500" value={d.salida.bitrate} onchange={(e) => ajuste((x) => (x.salida.bitrate = Math.max(500, +e.target.value || 6000)))} /></label>
         <label class="campo">{t('Códec')}<select value={d.salida.codec} onchange={(e) => ajuste((x) => Object.assign(x.salida, { codec: e.target.value, codificador: 'auto' }))}><option value="h264">{t('H.264 (sirve en todas las plataformas)')}</option><option value="hevc">HEVC</option><option value="av1">AV1</option></select></label>
@@ -128,10 +127,6 @@
         <label class="campo">{t('Retraso de la transmisión (segundos)')}<input type="number" min="0" max={RETRASO_MAX} value={d.salida.retraso} onchange={(e) => ajuste((x) => (x.salida.retraso = Math.min(RETRASO_MAX, Math.max(0, Math.round(+e.target.value) || 0))))} /></label>
         <div class="fila">{#each [0, 30, 60, 120, 300] as s}<button aria-pressed={d.salida.retraso === s} onclick={() => ajuste((x) => (x.salida.retraso = s))}>{s === 0 ? t('Sin retraso') : s < 60 ? `${s} s` : `${s / 60} min`}</button>{/each}</div>
         {#if d.salida.retraso}<p class="tenue">{t('El público ve tu juego {0} después. La calidad no cambia. Si se corta internet, el retraso no se acorta.', minutos(d.salida.retraso))}{memoria ? ` ${t('Usa cerca de {0} MB de RAM con tus destinos encendidos.', memoria)}` : ''}{espacio.disco ? ` ${t('Otros {0} MB van a un archivo temporal que se borra solo.', Math.round(espacio.disco))}` : ''}</p>{/if}
-        {#if d.salida.motor !== 'propio'}
-          <label class="fila"><input type="checkbox" checked={d.salida.envio === 'propio'} onchange={(e) => ajuste((x) => (x.salida.envio = e.target.checked ? 'propio' : 'obs'))} />{t('Usar el envío propio de Nora (en pruebas)')}</label>
-          <p class="tenue">{t('Con retraso y varios destinos usa mucha menos RAM. Si algo falla, apágalo y la app vuelve al envío de OBS.')}</p>
-        {/if}
         {#if d.salida.codificador !== 'auto'}
           <details><summary>{t('Opciones avanzadas de {0}', cods.find((c) => c.tipo === d.salida.codificador)?.nombre ?? '')}</summary><div class="avanzado"><Formulario pedir={{ codificador: true, tipo: d.salida.codificador, ajustes: { bitrate: d.salida.bitrate, ...(d.salida.avanzado[d.salida.codificador] ?? {}) } }} guardar={(k, v) => ajuste((x) => ((x.salida.avanzado[x.salida.codificador] ??= {})[k] = v))} />
             <button onclick={() => ajuste((x) => delete x.salida.avanzado[x.salida.codificador])}>{t('Volver a las de fábrica')}</button></div></details>
@@ -148,8 +143,8 @@
         </div></div>
         {#if d.fps_tipo === 'fraccion'}<p class="tenue">{t('El primer número se divide por el segundo: 120 / 2 son 60 y 120 / 1 son 120.')}</p>{/if}
         <p class="tenue">{t('Para que el movimiento se vea parejo, limita los FPS del juego a un múltiplo de este número: con 60, a 120, 180 o 240.')}</p>
-        {#if d.salida.motor === 'propio'}<label class="fila"><input type="checkbox" checked={d.suave} onchange={(e) => ajuste((x) => (x.suave = e.target.checked))} /> {t('Movimiento suave: mezcla en cada fotograma todo lo que mostró el juego desde el anterior')}</label>
-        <p class="tenue">{t('Sirve para un juego a 200 o 209 FPS grabado a 60: el movimiento se ve parejo, con un leve desenfoque.')}</p>{/if}
+        <label class="fila"><input type="checkbox" checked={d.suave} onchange={(e) => ajuste((x) => (x.suave = e.target.checked))} /> {t('Movimiento suave: mezcla en cada fotograma todo lo que mostró el juego desde el anterior')}</label>
+        <p class="tenue">{t('Sirve para un juego a 200 o 209 FPS grabado a 60: el movimiento se ve parejo, con un leve desenfoque.')}</p>
         {#if d.fps / d.fps_den > 60}<p class="tenue">{t('Las plataformas suelen mostrar hasta 60. Para transmitir, usa 60: con los mismos kbps, más fotogramas se ven más pixelados.')}</p>{/if}
         {#each d.lienzos as l, i (l.id)}
           <div class="lienzo">
@@ -211,7 +206,7 @@
     {:else}
       <h2>{t('Diagnóstico')}</h2>
       <p>Nora's Broadcaster {app.version}</p>
-      <p class="tenue">{t('Software libre con licencia GPL 3. Usa libobs, FFmpeg y x264.')}</p>
+      <p class="tenue">{t('Software libre con licencia GPL 3. Usa FFmpeg y x264.')}</p>
       <label class="campo">{t('Registro del motor')}<textarea class="registro" readonly rows="18" value={registro}></textarea></label>
     {/if}
   </div>

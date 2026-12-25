@@ -156,7 +156,7 @@ listen('motor', ({ payload: v }) => {
     case 'listo': recibirTipos(v.tipos); app.listo = true; app.caido = ''; app.doc && enviar(); break
     case 'caido':
       app.listo = false; app.tamanos = {}
-      app.caido = v.cambio ? t('Cambiando de motor de video…') : v.final ? t('El motor de video no pudo abrir. Revisa el registro en Ajustes.') : t('El motor de video se cerró. Lo estoy abriendo otra vez.')
+      app.caido = v.final ? t('El motor de video no pudo abrir. Revisa el registro en Ajustes.') : t('El motor de video se cerró. Lo estoy abriendo otra vez.')
       break
     case 'fallo': app.caido = v.texto; break
     case 'tamanos': Object.assign(app.tamanos, v.de); break

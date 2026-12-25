@@ -1,7 +1,7 @@
 // Envío por RTMP y RTMPS, con retraso. Una sola cola para todos los destinos con el mismo codificador.
 #include "salidas.h"
-#include "../../motor/src/cola.h"
-#include "../../motor/src/rtmp.h"
+#include "cola.h"
+#include "rtmp.h"
 extern "C" {
 #include <libavformat/avformat.h>
 }

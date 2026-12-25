@@ -103,15 +103,14 @@ pub const RETRASO_MAX: f64 = 300.0;
 pub fn kbps_de(d: &Value, x: &Value) -> f64 {
     [x.n("bitrate"), por_id(d.l("lienzos"), x.s("lienzo")).map_or(0.0, |l| l.n("bitrate")), d["salida"].n("bitrate")].into_iter().find(|k| *k > 0.0).unwrap_or(0.0)
 }
-/// MB que ocupa el retraso, en RAM y en disco. El envío propio guarda una copia por compresión y lo que pasa de 64 MB va a un archivo temporal.
+/// MB que ocupa el retraso, en RAM y en disco. Hay una copia por compresión y lo que pasa de 64 MB va a un archivo temporal.
 pub fn espacio_retraso(d: &Value) -> (f64, f64) {
     let s = &d["salida"];
     let mb = |k: f64| s.n("retraso") * (k + s.n("audio")) / 8000.0;
-    let propio = s["motor"] == "propio" || s["envio"] == "propio";
     let (mut colas, mut ram, mut disco) = (HashMap::new(), 0.0, 0.0);
     for x in d.l("destinos").iter().filter(|x| x.si("on")) {
         let k = kbps_de(d, x);
-        if propio && x.s("url").starts_with("rtmp") {
+        if x.s("url").starts_with("rtmp") {
             colas.insert((x.s("lienzo"), k as i64, codec_para(x, s.s("codec")), x["pista"].as_i64().unwrap_or(1)), mb(k));
         } else {
             ram += mb(k);
@@ -260,7 +259,7 @@ pub fn completar(d: &mut Value, carpeta: &str) {
     let fps = d["fps"].as_f64().unwrap_or(60.0);
     let comun = [10., 20., 24., 25., 30., 48., 50., 60., 120., 144., 165., 240., 360.].contains(&fps);
     debajo(d, json!({ "fps": 60, "suave": false, "fps_den": 1, "fps_tipo": if comun { "comun" } else { "entero" }, "transicion": { "tipo": "fade_transition", "ms": 300, "ajustes": {} }, "destinos": [], "perfil": "Principal", "coleccion": "Principal", "atajos": {}, "macros": [], "monitor": { "nombre": "Default", "dispositivo": "default" }, "fuentes": [], "escenas": [], "lienzos": [] }));
-    debajo(&mut d["salida"], json!({ "codec": "h264", "codificador": "auto", "bitrate": 6000, "calidad": "minimo", "clave_seg": 2, "audio": 160, "retraso": 0, "motor": "obs", "envio": "obs", "juego": false, "avanzado": {} }));
+    debajo(&mut d["salida"], json!({ "codec": "h264", "codificador": "auto", "bitrate": 6000, "calidad": "minimo", "clave_seg": 2, "audio": 160, "retraso": 0, "juego": false, "avanzado": {} }));
     debajo(&mut d["grabar"], json!({ "formatos": ["mkv"], "calidad": "igual", "qp": 20, "bitrate": 20000, "audio_tipo": "aac", "audio": 0, "pistas": 1, "cortar_min": 0, "lienzos": [], "al_transmitir": false, "mantener": false }));
     if d["grabar"].s("carpeta").is_empty() {
         d["grabar"]["carpeta"] = carpeta.into();

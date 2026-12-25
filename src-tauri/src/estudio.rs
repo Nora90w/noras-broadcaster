@@ -21,7 +21,7 @@ pub struct Estudio {
     /// Abre, acomoda o cierra la ventana de widgets.
     atender: OnceLock<Atender>,
     doc: Mutex<Value>,
-    /// Lo que declara libobs: tipos de fuente, filtros, transiciones y codificadores.
+    /// Lo que declara el motor: tipos de fuente, filtros, transiciones y codificadores.
     pub tipos: Mutex<Value>,
     /// Salidas en marcha: su último aviso y la orden que las abrió, por si hay que reponerlas.
     salidas: Mutex<BTreeMap<String, (Value, Value)>>,
@@ -164,9 +164,6 @@ impl Estudio {
                 }
             }
         });
-        if let (Some(m), false) = (self.motor.get(), self.activa()) {
-            m.usar(s(&self.doc()["salida"], "motor") == "propio");
-        }
         if self.listo.load(Relaxed) {
             let d = para_motor(&self.doc.lock().unwrap());
             self.motor()?.ask(json!({ "orden": "estado", "estado": d }))?;
@@ -338,7 +335,7 @@ impl Estudio {
         }
         self.iniciar(json!({
             "salida": format!("directo:{id}"), "lienzo": d["lienzo"], "clase": "directo", "url": servidor(s(d, "url")), "clave": clave,
-            "retraso": n(&doc["salida"], "retraso", 0.0).clamp(0.0, 300.0), "envio": s(&doc["salida"], "envio"), "video": self.orden_video(&con, s(d, "lienzo"), Calidad::Directo, kbps), "sonido": codificar::sonido(&doc["salida"], &Value::Null, "", n(d, "pista", 1.0) as u32),
+            "retraso": n(&doc["salida"], "retraso", 0.0).clamp(0.0, 300.0), "video": self.orden_video(&con, s(d, "lienzo"), Calidad::Directo, kbps), "sonido": codificar::sonido(&doc["salida"], &Value::Null, "", n(d, "pista", 1.0) as u32),
         }))
         .map_err(|e| format!("{nombre}: {e}"))
     }

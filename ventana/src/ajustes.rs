@@ -82,7 +82,7 @@ pub fn pagina(a: &mut App) -> Forma {
                 a.pedir("registro", json!({}), |a, r| a.ajustes.registro = r.ok().and_then(|x| x.as_str().map(String::from)).unwrap_or_default());
             }
             f.titulo("Diagnóstico").fila(vec![txt(format!("Nora's Broadcaster {}", a.version))]);
-            f.nota("Software libre con licencia GPL 3. Usa libobs, FFmpeg, x264 y Slint.");
+            f.nota("Software libre con licencia GPL 3. Usa FFmpeg, x264 y Slint.");
             let r = &a.ajustes.registro;
             // Solo el final: es lo que sirve, y un texto enorme gastaría memoria.
             let desde = r.char_indices().rev().nth(12_000).map_or(0, |x| x.0);
@@ -137,7 +137,6 @@ fn salida(a: &mut App, f: &mut Forma, d: &Value, marcha: bool) {
         a.pedir("gpu_programada", json!({}), |a, r| a.ajustes.programada = Some(r.is_ok_and(|x| x == true)));
     }
     let s = &d["salida"];
-    let propio = s["motor"] == "propio";
     f.titulo("Salida");
     let p = en("salida", "juego");
     f.check("Modo juego: dar prioridad a los FPS del juego", s.si("juego"), move |a, v| p(a, v.into()));
@@ -147,8 +146,6 @@ fn salida(a: &mut App, f: &mut Forma, d: &Value, marcha: bool) {
         f.fila(vec![boton("Abrir la configuración de gráficos", |a| a.mandar("abrir_graficos", json!({})))]);
     }
     f.no = marcha;
-    let p = en("salida", "motor");
-    f.tres("Motor de video", if propio { "propio" } else { "obs" }, vec![("obs", t("OBS"), t("El de siempre")), ("propio", t("Motor de Nora"), t("Nuevo y más liviano, en pruebas"))], move |a, k| p(a, k.into()));
     f.tres("Rendimiento", s.s("ritmo"), vec![("ligero", t("Ultra ligero"), "720p, 30 fps".into()), ("equilibrado", t("Equilibrado"), "1080p, 60 fps".into()), ("alto", t("Alto rendimiento"), t("1080p, 60 fps, más calidad"))], |a, k| {
         // Perfiles de consumo: cambian lo que más pesa, y todo se puede retocar después.
         let (cal, fps, kbps, alto) = match k { "ligero" => ("minimo", 30, 4500, 720.0), "equilibrado" => ("minimo", 60, 6000, 1080.0), _ => ("maxima", 60, 8000, 1080.0) };
@@ -188,11 +185,6 @@ fn salida(a: &mut App, f: &mut Forma, d: &Value, marcha: bool) {
             s += &format!(" {}", tf("Otros {0} MB van a un archivo temporal que se borra solo.", &[&como_num(disco.round())]));
         }
         f.nota(s);
-    }
-    if !propio {
-        let p = en("salida", "envio");
-        f.check("Usar el envío propio de Nora (en pruebas)", s["envio"] == "propio", move |a, v| p(a, if v { "propio" } else { "obs" }.into()));
-        f.nota("Con retraso y varios destinos usa mucha menos RAM. Si algo falla, apágalo y la app vuelve al envío de OBS.");
     }
     let cod = s.s("codificador").to_string();
     if cod != "auto" {
@@ -249,10 +241,8 @@ fn video(f: &mut Forma, d: &Value, marcha: bool) {
         f.nota("El primer número se divide por el segundo: 120 / 2 son 60 y 120 / 1 son 120.");
     }
     f.nota("Para que el movimiento se vea parejo, limita los FPS del juego a un múltiplo de este número: con 60, a 120, 180 o 240.");
-    if d["salida"]["motor"] == "propio" {
-        f.check("Movimiento suave: mezcla en cada fotograma todo lo que mostró el juego desde el anterior", d.si("suave"), |a, v| a.ajuste(|x| x["suave"] = v.into()));
-        f.nota("Sirve para un juego a 200 o 209 FPS grabado a 60: el movimiento se ve parejo, con un leve desenfoque.");
-    }
+    f.check("Movimiento suave: mezcla en cada fotograma todo lo que mostró el juego desde el anterior", d.si("suave"), |a, v| a.ajuste(|x| x["suave"] = v.into()));
+    f.nota("Sirve para un juego a 200 o 209 FPS grabado a 60: el movimiento se ve parejo, con un leve desenfoque.");
     if fps / den > 60.0 {
         f.nota("Las plataformas suelen mostrar hasta 60. Para transmitir, usa 60: con los mismos kbps, más fotogramas se ven más pixelados.");
     }

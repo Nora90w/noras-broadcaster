@@ -538,7 +538,6 @@ impl App {
                 completar(&mut d, &a.carpeta);
                 // Los destinos son de la persona: un perfil nuevo empieza con los mismos, para no tener que poner las claves otra vez.
                 d["destinos"] = a.doc["destinos"].clone();
-                d["salida"]["motor"] = a.doc["salida"]["motor"].clone();
                 tomar(&d, clase)
             };
             a.guardados[clase][a.doc.s(clase)] = actual;

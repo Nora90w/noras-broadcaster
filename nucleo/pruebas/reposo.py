@@ -1,5 +1,5 @@
 """Entrar y salir del reposo muchas veces: cada lienzo debe seguir mostrando su propia escena.
-Uso: DISPLAY=:91 python3 reposo.py <nora-motor> <raíz de libobs> <carpeta de resultados>"""
+Uso: DISPLAY=:91 python3 reposo.py <nora-nucleo> <carpeta del motor> <carpeta de resultados>"""
 import os, sys, time
 from motor import Motor
 

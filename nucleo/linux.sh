@@ -5,7 +5,7 @@
 set -e
 aqui=$(cd "$(dirname "$0")" && pwd); sal=${1:-/tmp/obs/nlz}
 mkdir -p "$sal/inc"
-. "$aqui/../motor/cabeceras.sh"
+. "$aqui/cabeceras.sh"
 for d in X11 EGL KHR GL; do ln -sfn /usr/include/$d "$sal/inc/$d"; done
 for c in cc c++; do printf '#!/bin/sh\nexec python3 -m ziglang %s -target x86_64-linux-gnu.2.34 "$@"\n' $c > "$sal/zig-$c"; chmod +x "$sal/zig-$c"; done
 cmake -S "$aqui" -B "$sal" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_C_COMPILER="$sal/zig-cc" -DCMAKE_CXX_COMPILER="$sal/zig-c++" \

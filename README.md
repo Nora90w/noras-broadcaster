@@ -41,9 +41,9 @@ Si no usas Discord, también puedes contarlo en [Issues](https://github.com/Nora
 
 La interfaz va aparte del motor y puede cerrarse sin cortar la transmisión.
 
-- `nucleo/`: `nora-nucleo`, el motor propio, en C++. Dibuja, mezcla, comprime y transmite.
+- `nucleo/`: `nora-nucleo`, el Motor de Nora, en C++. Dibuja, mezcla, comprime y transmite. Recibe órdenes JSON, una por línea, por la entrada estándar y responde por la salida estándar.
 - `ventana/`: la ventana de la app, en Rust con Slint.
-- `motor/`: `nora-motor`, el motor de respaldo, en C++ sobre libobs 33.0.3. Los dos reciben órdenes JSON, una por línea, por la entrada estándar y responden por la salida estándar.
+- `voz/`: `nora-voz`, el programa que hace hablar las voces nuevas, y cómo compilar la compacta.
 - `src-tauri/src/`: la app, en Rust con Tauri 2. Guarda el documento del estudio, abre y vigila el motor, y ejecuta todas las acciones.
   - `estudio.rs`: el documento y las acciones. `motor.rs`: el proceso del motor. `codificar.rs`: codificadores y conversiones.
   - `hoja.rs`: la única ventana web oculta, con todos los enlaces y widgets. El motor recorta cada pedazo.
@@ -57,8 +57,10 @@ El documento (`estudio.json`) manda: lienzos, escenas, fuentes, sonidos, destino
 Necesitas Node 22, Rust y las dependencias de Tauri 2.
 
 1. Motor
-   - Windows, desde Linux con mingw: `sh motor/windows.sh <zip oficial de OBS abierto> <código de OBS 33.0.3>` y `sh motor/juntar-windows.sh <zip abierto> <nora-motor.exe> src-tauri/bin/motor-windows`. Agrega `ffmpeg.exe` de la versión «shared» de FFmpeg 8.1 en `bin/64bit/`.
-   - Linux: compila libobs 33.0.3 y sus módulos con CMake sin interfaz ni navegador, luego `sh motor/linux.sh` y `sh motor/juntar-linux.sh`. La salida va a `src-tauri/bin/motor-linux`.
+   - Hacen falta las bibliotecas de FFmpeg 8.1 y sus cabeceras (`FF_SRC`, el código de FFmpeg 8.1).
+   - Windows, desde Linux con mingw: `sh nucleo/windows.sh <carpeta con las DLL de FFmpeg> /tmp/nw` y `sh nucleo/juntar-windows.sh <la misma carpeta> /tmp/nw/listo/nora-nucleo.exe src-tauri/bin/motor-windows`. Las DLL son las de [obs-deps](https://github.com/obsproject/obs-deps); `ffmpeg.exe` es el de la versión «shared» de FFmpeg 8.1.
+   - Linux: `FF_LIB=<bibliotecas de FFmpeg> sh nucleo/linux.sh /tmp/nl` y `sh nucleo/juntar-linux.sh <carpeta con bin/ffmpeg y lib/> /tmp/nl/nora-nucleo src-tauri/bin/motor-linux`.
+   - Voces: `sh voz/compilar.sh`.
 2. App
    - Para programar: `NORA_MOTOR=<carpeta del motor> npm run app`
    - Instalador de Windows: `npx tauri build --target x86_64-pc-windows-gnu`
@@ -68,7 +70,7 @@ Necesitas Node 22, Rust y las dependencias de Tauri 2.
 
     node --test pruebas/*.test.js                 # geometría, bot, comandos, traducción
     cd src-tauri && cargo test                    # codificadores, widgets, macros, control remoto
-    python3 motor/pruebas/prueba.py <motor> <carpeta> <salida>   # motor completo: 4 transmisiones locales, grabación y formatos
+    python3 nucleo/pruebas/prueba.py <motor> <carpeta> <salida>   # motor completo: 4 transmisiones locales, grabación y formatos
 
 Nunca se prueba contra canales reales: todo va a servidores RTMP locales.
 

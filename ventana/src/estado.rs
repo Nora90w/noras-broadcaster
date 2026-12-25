@@ -487,7 +487,7 @@ impl App {
                 self.listo = false;
                 self.tamanos.clear();
                 self.vista.olvidar();
-                self.caido = t(if v.si("cambio") { "Cambiando de motor de video…" } else if v.si("final") { "El motor de video no pudo abrir. Revisa el registro en Ajustes." } else { "El motor de video se cerró. Lo estoy abriendo otra vez." });
+                self.caido = t(if v.si("final") { "El motor de video no pudo abrir. Revisa el registro en Ajustes." } else { "El motor de video se cerró. Lo estoy abriendo otra vez." });
             }
             "fallo" => self.caido = t(v.s("texto")),
             "tamanos" => {

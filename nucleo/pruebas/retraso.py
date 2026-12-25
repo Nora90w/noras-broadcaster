@@ -1,10 +1,10 @@
 """Retraso de la transmisión: que sea el pedido, que no se acorte tras un corte y que se pueda cortar en el momento.
-Uso: DISPLAY=:91 python3 retraso.py <nora-motor> <raíz de libobs> <carpeta de resultados> <prueba> [puerto] [segundos…]
+Uso: DISPLAY=:91 python3 retraso.py <nora-nucleo> <carpeta del motor> <carpeta de resultados> <prueba> [puerto] [segundos…]
   exacto   0, 20, 60, 120 y 300 s a la vez, 10 cambios de color medidos en cada uno (unos 7 min). Se pueden elegir los segundos
   cortes   20 s de retraso con el servidor caído 2, 10 y 60 s
   detener  10 veces empezar y cortar ya, y una vez dejar salir lo que falta
   memoria  300 s con 4 destinos
-Con ENVIO=propio usa el envío propio en vez del de OBS. CODIFICADOR=obs_nvenc_h264_tex y TAMANO=1920,1080,60 cambian el video."""
+CODIFICADOR=obs_nvenc_h264_tex y TAMANO=1920,1080,60 cambian el video."""
 import atexit, os, subprocess, sys, threading, time
 from motor import Motor
 
@@ -48,7 +48,7 @@ class Servidor:
         self.cerrado = True
         self.p.kill(); self.p.wait()
 def empezar(id, n, retraso):
-    m("iniciar", salida=id, lienzo="h", url=f"rtmp://127.0.0.1:{puerto + n}/live", clave="k", video=VIDEO, sonido={"bitrate": 160}, retraso=retraso, espera=2, envio=os.environ.get("ENVIO", "obs"))
+    m("iniciar", salida=id, lienzo="h", url=f"rtmp://127.0.0.1:{puerto + n}/live", clave="k", video=VIDEO, sonido={"bitrate": 160}, retraso=retraso, espera=2)
     return time.time()
 def datos(id):
     d = [e for e in m.events if e["ev"] == "datos"]

@@ -272,7 +272,7 @@ fn sin_marcas(s: &str) -> String {
     let mut dentro = false;
     s.chars().filter(|c| { if *c == '<' { dentro = true } let si = !dentro; if *c == '>' { dentro = false } si }).collect()
 }
-/// libobs guarda el color al revés: azul, verde, rojo.
+/// El motor guarda el color al revés: azul, verde, rojo.
 fn al_reves(n: u32) -> u32 {
     (n & 0xff) << 16 | n & 0xff00 | n >> 16 & 0xff
 }

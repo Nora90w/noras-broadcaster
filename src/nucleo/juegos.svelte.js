@@ -43,7 +43,7 @@ export function crear(clase, duplicar) {
     const limpio = completar({ ...nuevo({ sistema: app.sistema }) }, { carpeta: app.doc.grabar.carpeta, sistema: app.sistema })
     app.guardados[clase][app.doc[clase]] = tomar(app.doc, clase)
     // Los destinos son de la persona: un perfil nuevo empieza con los mismos, para no tener que poner las claves otra vez.
-    poner(clase, n, duplicar ? tomar(app.doc, clase) : { ...tomar(limpio, clase), ...(clase === 'perfil' ? { destinos: app.doc.destinos, salida: { ...limpio.salida, motor: app.doc.salida.motor } } : {}) })
+    poner(clase, n, duplicar ? tomar(app.doc, clase) : { ...tomar(limpio, clase), ...(clase === 'perfil' ? { destinos: app.doc.destinos } : {}) })
     guardar()
   })
 }
@@ -86,7 +86,7 @@ export function traerViejos() {
   guardar()
 }
 
-/** Trae las escenas de OBS. Las fuentes son las mismas porque el motor es el mismo; lo que no exista aquí se avisa. */
+/** Trae las escenas de OBS. Las fuentes se llaman igual; lo que no exista aquí se avisa. */
 export async function deObs({ nombre, ruta }) {
   if (!libre()) return
   try {

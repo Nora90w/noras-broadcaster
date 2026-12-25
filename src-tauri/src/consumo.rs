@@ -72,7 +72,7 @@ fn propios() -> HashMap<u32, Uso> {
         .collect()
 }
 fn es_motor(nombre: &str) -> bool {
-    nombre.starts_with("nora-motor") || nombre.starts_with("nora-nucleo")
+    nombre.starts_with("nora-nucleo")
 }
 /// Las páginas: los adornos web y el chat de TikTok o YouTube.
 fn es_web(nombre: &str) -> bool {

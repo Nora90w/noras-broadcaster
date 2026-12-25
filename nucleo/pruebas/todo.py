@@ -1,7 +1,6 @@
 """Prueba del motor propio: fuentes, filtros, transiciones, sonido y formularios. Mide los puntos de cada captura.
 Uso: DISPLAY=:91 python3 todo.py <nora-nucleo> <carpeta de resultados>"""
 import json, math, os, struct, subprocess, sys, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../motor/pruebas"))
 from motor import Motor
 exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); os.makedirs(out, exist_ok=True)
 W, H = 640, 360

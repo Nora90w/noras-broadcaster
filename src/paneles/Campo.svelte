@@ -1,12 +1,12 @@
 <script>
-  // Un campo del formulario que declara libobs. Se dibuja a sí mismo dentro de los grupos.
+  // Un campo del formulario que declara el motor. Se dibuja a sí mismo dentro de los grupos.
   import Yo from './Campo.svelte'
   import { t } from '../nucleo/idioma.svelte.js'
   let { c, valores, poner, pulsar } = $props()
   const v = $derived(valores[c.clave])
   const id = $props.id()
   const { open, save } = window.__TAURI__.dialog
-  // libobs guarda el color al revés: azul, verde, rojo.
+  // El motor guarda el color al revés: azul, verde, rojo.
   const hex = (n = 0) => '#' + [n & 255, (n >> 8) & 255, (n >> 16) & 255].map((x) => x.toString(16).padStart(2, '0')).join('')
   const num = (h, old = 0) => (((old >>> 24) << 24) | (parseInt(h.slice(5, 7), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(1, 3), 16)) >>> 0
   const filtros = (f) => (f ?? '').split(';;').map((x) => x.match(/^(.*?)\s*\(([^)]*)\)/)).filter(Boolean).map((m) => ({ name: m[1] || t('Archivos'), extensions: m[2].split(/\s+/).map((e) => e.replace(/^\*\.?/, '')).filter((e) => e && e !== '*') })).filter((x) => x.extensions.length)

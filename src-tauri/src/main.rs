@@ -325,10 +325,8 @@ fn lugares(app: &AppHandle) -> motor::Places {
         let base = app.path().resource_dir().unwrap_or_default();
         base.join("motor")
     });
-    let exe = if cfg!(windows) { root.join("bin/64bit/nora-motor.exe") } else { root.join("bin/nora-motor") };
-    let propio = exe.with_file_name(if cfg!(windows) { "nora-nucleo.exe" } else { "nora-nucleo" });
-    let idioma = idioma::de_obs(idioma::actual(&store::cargar()["estudio"]));
-    motor::Places { idioma, exe, propio, root, config: store::dir().join("motor"), log: store::dir().join("registros/motor.txt") }
+    let exe = root.join(if cfg!(windows) { "bin/64bit/nora-nucleo.exe" } else { "bin/nora-nucleo" });
+    motor::Places { exe, root, config: store::dir().join("motor"), log: store::dir().join("registros/motor.txt") }
 }
 
 fn main() {
@@ -383,11 +381,10 @@ fn main() {
             let (a, me) = (h.clone(), e.clone());
             // Primero el documento guardado: así el motor abre con las escenas aunque la ventana tarde.
             let doc = store::cargar()["estudio"].clone();
-            let own = doc["salida"]["motor"] == "propio";
             if doc.is_object() {
                 let _ = e.cambiar(doc);
             }
-            let m = motor::Motor::open(places, own, Box::new(move |v| me.oir(v)));
+            let m = motor::Motor::open(places, Box::new(move |v| me.oir(v)));
             let b = h.clone();
             e.abrir(m, Box::new(move |name, v| drop(a.emit(name, v))), Box::new(move |doc| {
                 remoto::atender(b.state::<Arc<Estudio>>().inner(), doc)?;

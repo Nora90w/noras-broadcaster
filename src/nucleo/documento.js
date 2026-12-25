@@ -24,15 +24,15 @@ export const cambianCodec = (d) => d.destinos.filter((x) => x.on && codecPara(x,
 /** Tope del retraso de la transmisión, en segundos. Igual que `MAX_DELAY` en salidas.cpp. */
 export const RETRASO_MAX = 300
 export const kbpsDe = (d, x) => x.bitrate || d.lienzos.find((l) => l.id === x.lienzo)?.bitrate || d.salida.bitrate
-/** MB que ocupa el retraso: lo comprimido que espera. OBS guarda una copia por destino en la RAM. El envío propio guarda
- * una sola por compresión, y lo que pasa de 64 MB va a un archivo temporal. */
+/** MB que ocupa el retraso: lo comprimido que espera. Hay una sola copia
+ * por compresión, y lo que pasa de 64 MB va a un archivo temporal. */
 export function espacioRetraso(d) {
   const mb = (kbps) => (d.salida.retraso * (kbps + d.salida.audio)) / 8000
   const colas = new Map()
   let ram = 0
   let disco = 0
   for (const x of d.destinos.filter((x) => x.on))
-    if ((d.salida.motor === 'propio' || d.salida.envio === 'propio') && x.url.startsWith('rtmp')) colas.set([x.lienzo, kbpsDe(d, x), codecPara(x, d.salida.codec), x.pista ?? 1].join(), mb(kbpsDe(d, x)))
+    if (x.url.startsWith('rtmp')) colas.set([x.lienzo, kbpsDe(d, x), codecPara(x, d.salida.codec), x.pista ?? 1].join(), mb(kbpsDe(d, x)))
     else ram += mb(kbpsDe(d, x))
   for (const m of colas.values()) (ram += Math.min(m, 64)), (disco += Math.max(0, m - 64))
   return { ram, disco }
@@ -135,7 +135,7 @@ export function completar(d, { carpeta, sistema }) {
   d.fps ??= 60; d.suave ??= false; d.fps_den ??= 1; d.fps_tipo ??= [10, 20, 24, 25, 30, 48, 50, 60, 120, 144, 165, 240, 360].includes(d.fps) ? 'comun' : 'entero'
   d.transicion ??= { tipo: 'fade_transition', ms: 300, ajustes: {} }
   d.destinos ??= []
-  d.salida = { codec: 'h264', codificador: 'auto', bitrate: 6000, calidad: 'minimo', clave_seg: 2, audio: 160, retraso: 0, motor: 'obs', envio: 'obs', juego: false, avanzado: {}, ...d.salida }
+  d.salida = { codec: 'h264', codificador: 'auto', bitrate: 6000, calidad: 'minimo', clave_seg: 2, audio: 160, retraso: 0, juego: false, avanzado: {}, ...d.salida }
   d.grabar = { formatos: ['mkv'], calidad: 'igual', qp: 20, bitrate: 20000, audio_tipo: 'aac', audio: 0, pistas: 1, cortar_min: 0, lienzos: [], al_transmitir: false, mantener: false, ...d.grabar }
   d.grabar.carpeta ||= carpeta
   d.repeticion = { formatos: ['mp4'], segundos: 30, mb: 512, calidad: 'grabar', qp: 20, bitrate: 20000, al_transmitir: false, mantener: false, ...d.repeticion }

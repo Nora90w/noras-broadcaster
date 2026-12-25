@@ -23,9 +23,9 @@ echo "855276cd4be3cda14fe636c69eb038d75bf5bcd552bda1193a5d79c51f436dfe  $tmp/ort
 8344d55f93d5bc5021ce342db50f62079daf39aaafb5d311a451846228be49b3  $tmp/ort.tgz" | sha256sum -c -
 rm -rf "$tmp/ort"; mkdir -p "$tmp/ort"; unzip -qo "$tmp/ort.zip" -d "$tmp/ort"; tar xzf "$tmp/ort.tgz" -C "$tmp/ort"
 w=$(ls -d "$tmp"/ort/onnxruntime-win*); l=$(ls -d "$tmp"/ort/onnxruntime-linux*)
-g++ -std=c++20 -O2 -s "$aqui/natural/nora-voz.cpp" -I"$l/include" -L"$l/lib" -lonnxruntime -Wl,-rpath,'$ORIGIN' -o "$bin/voz-linux/nora-voz"
+g++ -std=c++20 -O2 -s "$aqui/nora-voz.cpp" -I"$l/include" -L"$l/lib" -lonnxruntime -Wl,-rpath,'$ORIGIN' -o "$bin/voz-linux/nora-voz"
 cp -L "$l/lib/libonnxruntime.so.1" "$bin/voz-linux/"
-x86_64-w64-mingw32-g++-posix -std=c++20 -O2 -D_stdcall=__stdcall -static -s "$aqui/natural/nora-voz.cpp" -I"$w/include" "$w/lib/onnxruntime.dll" -o "$bin/voz-windows/nora-voz.exe"
+x86_64-w64-mingw32-g++-posix -std=c++20 -O2 -D_stdcall=__stdcall -static -s -DNOMINMAX -DUNICODE "$aqui/nora-voz.cpp" -isystem "$w/include" "$w/lib/onnxruntime.dll" -o "$bin/voz-windows/nora-voz.exe"
 cp "$w/lib/onnxruntime.dll" "$bin/voz-windows/"
 cp "$w/LICENSE" "$aqui/../src-tauri/licencias/onnxruntime.txt"
 du -sh "$bin"/voz-*

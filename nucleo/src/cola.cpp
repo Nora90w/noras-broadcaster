@@ -1,8 +1,7 @@
 #include "cola.h"
 #include <algorithm>
 #include <chrono>
-#include <util/platform.h>
-#include <util/bmem.h>
+#include "biblioteca.h"
 #ifdef _WIN32
 #include <process.h>
 #define getpid _getpid
@@ -21,10 +20,7 @@ bool Disk::open()
 	std::string path = folder + "/retraso-" + std::to_string(getpid()) + "-" + std::to_string(n++) + ".tmp";
 #ifdef _WIN32
 	// D: Windows lo borra al cerrarse. T: evita escribir de más.
-	wchar_t *w = nullptr;
-	os_utf8_to_wcs_ptr(path.c_str(), 0, &w);
-	file = _wfopen(w, L"w+bTD");
-	bfree(w);
+	file = _wfopen(wide_name(path).c_str(), L"w+bTD");
 #else
 	mode_t old = umask(077);
 	file = fopen(path.c_str(), "w+b");

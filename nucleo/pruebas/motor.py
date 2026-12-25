@@ -3,8 +3,10 @@ import json, os, queue, subprocess, threading, time
 
 class Motor:
     def __init__(self, exe, root, config, env=None):
+        lib = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(exe))), "lib")  # las bibliotecas de FFmpeg, como las encuentra la app
+        if os.path.isdir(lib): env = {**(env or os.environ), "LD_LIBRARY_PATH": lib}
         self.p = subprocess.Popen([exe, root, config], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env, encoding="utf-8",
-            cwd=os.path.dirname(exe) if os.name == "nt" else None)  # en Windows, libobs busca sus datos desde su carpeta
+            cwd=os.path.dirname(exe) if os.name == "nt" else None)  # en Windows, las bibliotecas van junto al motor
         self.events, self.replies, self.n = [], queue.Queue(), 0
         threading.Thread(target=self._read, daemon=True).start()
 

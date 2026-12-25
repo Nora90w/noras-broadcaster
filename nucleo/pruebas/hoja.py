@@ -1,5 +1,5 @@
 """De la hoja web solo se copia lo que se ve en la escena.
-Uso: DISPLAY=:91 python3 hoja.py <nora-motor> <raíz de libobs> <carpeta de resultados>"""
+Uso: DISPLAY=:91 python3 hoja.py <nora-nucleo> <carpeta del motor> <carpeta de resultados>"""
 import atexit, os, subprocess, sys, time
 from motor import Motor
 

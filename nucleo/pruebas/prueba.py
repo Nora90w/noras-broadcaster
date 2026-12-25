@@ -1,5 +1,5 @@
 """Prueba completa del motor en Linux: escenas, dos lienzos, cuatro destinos y grabación.
-Uso: DISPLAY=:91 python3 prueba.py <nora-motor> <raíz de libobs> <carpeta de resultados>"""
+Uso: DISPLAY=:91 python3 prueba.py <nora-nucleo> <carpeta del motor> <carpeta de resultados>"""
 import os, subprocess, sys, time
 from motor import Motor
 
@@ -8,8 +8,7 @@ os.makedirs(out, exist_ok=True)
 for f in os.listdir(out):
     if os.path.isfile(f"{out}/{f}"): os.remove(f"{out}/{f}")
 m = Motor(exe, root, out + "/config")
-ready = m.wait("listo")
-print("libobs", ready["libobs"], [k for k, v in ready["modulos"].items() if v])
+m.wait("listo")
 kinds = m("tipos")
 print({k: len(v) for k, v in kinds.items() if isinstance(v, list)}, [e["tipo"] for e in kinds["codificadores"]])
 

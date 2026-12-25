@@ -23,10 +23,27 @@ SetOverwrite ifdiff
     IntOp $1 $1 + 1
   ${Loop}
 !macroend
+!macro NORA_QUITAR archivo
+  Delete "$INSTDIR\motor\bin\64bit\${archivo}"
+!macroend
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro NORA_ESPERAR "nora-nucleo.exe"
   !insertmacro NORA_ESPERAR "nora-motor.exe"
+  ; Hasta la 1.0.3 la app traía también el motor de OBS (libobs): sus archivos ya no se usan.
+  RMDir /r "$INSTDIR\motor\core"
+  RMDir /r "$INSTDIR\motor\data"
+  !insertmacro NORA_QUITAR "nora-motor.exe"
+  !insertmacro NORA_QUITAR "obs.dll"
+  !insertmacro NORA_QUITAR "libobs-d3d11.dll"
+  !insertmacro NORA_QUITAR "libobs-winrt.dll"
+  !insertmacro NORA_QUITAR "w32-pthreads.dll"
+  !insertmacro NORA_QUITAR "obs-ffmpeg-mux.exe"
+  !insertmacro NORA_QUITAR "obs-nvenc-test.exe"
+  !insertmacro NORA_QUITAR "obs-amf-test.exe"
+  !insertmacro NORA_QUITAR "obs-qsv-test.exe"
+  Delete "$INSTDIR\licencias\OBS-GPL-2.0.txt"
+  Delete "$INSTDIR\licencias\jansson.txt"
   !insertmacro NORA_ESPERAR "nora-ventana.exe"
 !macroend
 

@@ -169,8 +169,7 @@ int main(int argc, char **argv)
 	}
 	note(Level::info, "Motor de Nora. Tarjeta: %s", gpu().name().c_str());
 	std::thread windows(run_windows), beat(pulse), video(run_video), audio(run_audio);
-	// `libobs` lo lee la app para saber qué motor contestó.
-	event("listo", {{"libobs", ""}, {"motor", "propio"}, {"modulos", json::object()}});
+	event("listo");
 
 	Str line;
 	while (std::getline(std::cin, line)) {
