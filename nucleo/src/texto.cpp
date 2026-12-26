@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #ifdef _WIN32
 #include <windows.h>
 #include <objidl.h>
@@ -22,7 +23,13 @@ struct Look {
 	uint32_t top = 0xFFFFFFFF, bottom = 0xFFFFFFFF, back = 0, edge = 0; // 0xAABBGGRR
 	double turn = 90;
 	int border = 0, box_w = 0, box_h = 0;
+	int margin = 0, corner = 0, glow = 0, gap = 0; // Aire y esquinas del fondo, alcance del brillo y espacio al final.
+	uint32_t halo = 0xFFFFFFFF;
+	int drop() const { return shadow ? std::max(4, size / 24) : 0; }
+	/// Lo que hay que dejar a cada lado para que quepan el fondo, el brillo y la sombra.
+	int room() const { return std::max({margin, glow, drop()}); }
 };
+constexpr int HALO = 10; // Capas del brillo: cada una más ancha y muy transparente.
 Str read_text(const Str &path)
 {
 	std::ifstream f(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::binary);
@@ -97,12 +104,12 @@ bool draw_text(const Look &k, int &w, int &h, std::vector<uint8_t> &out)
 	Graphics measure(&tiny);
 	measure.SetTextRenderingHint(TextRenderingHintAntiAlias);
 	RectF box, limit(0, 0, k.box_w ? REAL(k.box_w) : 32000, k.box_h ? REAL(k.box_h) : 32000);
-	int pad = k.border;
+	int pad = k.border, room = k.box_w ? 0 : k.room();
 	if (k.box_w)
 		box = limit;
 	else
 		measure.MeasureString(t.c_str(), INT(t.size()), font.get(), PointF(0, 0), &f, &box);
-	w = std::clamp(int(std::ceil(box.Width)) + (k.box_w ? 0 : pad), 2, 16384), h = std::clamp(int(std::ceil(box.Height)) + (k.box_w ? 0 : pad), 2, 16384);
+	w = std::clamp(int(std::ceil(box.Width)) + (k.box_w ? 0 : pad + k.gap) + room * 2, 2, 16384), h = std::clamp(int(std::ceil(box.Height)) + (k.box_w ? 0 : pad) + room * 2, 2, 16384);
 	w += w & 1, h += h & 1;
 	out.assign(size_t(w) * size_t(h) * 4, 0);
 	Bitmap image(w, h, w * 4, PixelFormat32bppARGB, out.data());
@@ -111,21 +118,55 @@ bool draw_text(const Look &k, int &w, int &h, std::vector<uint8_t> &out)
 	g.SetTextRenderingHint(k.smooth ? TextRenderingHintAntiAlias : TextRenderingHintSingleBitPerPixel);
 	g.SetSmoothingMode(k.smooth ? SmoothingModeAntiAlias : SmoothingModeNone);
 	// Un fondo casi transparente mantiene el suavizado de los bordes.
-	g.Clear(k.back >> 24 ? color(k.back) : Gdiplus::Color(0, 0, 0, 0));
-	RectF area(0, 0, REAL(w), REAL(h));
+	g.Clear(k.back >> 24 && !k.corner ? color(k.back) : Gdiplus::Color(0, 0, 0, 0));
+	if (k.back >> 24 && k.corner) {
+		REAL d = REAL(std::min({k.corner * 2, w - 1, h - 1})), r = REAL(w) - d - 1, b = REAL(h) - d - 1;
+		GraphicsPath shape;
+		shape.AddArc(0.f, 0.f, d, d, 180, 90), shape.AddArc(r, 0.f, d, d, 270, 90), shape.AddArc(r, b, d, d, 0, 90), shape.AddArc(0.f, b, d, d, 90, 90);
+		shape.CloseFigure();
+		SolidBrush fill(color(k.back));
+		g.FillPath(&fill, &shape);
+	}
+	int text_w = std::max(2, w - room * 2 - (k.box_w ? 0 : k.gap));
+	RectF area(REAL(room), REAL(room), REAL(text_w), REAL(h - room * 2));
+	// Sin caja propia, la medida puede quedarse corta por un punto: se escribe con sitio de más para que eso no borre la última letra.
+	auto loose = [&](RectF b) {
+		if (k.box_w || k.vertical)
+			return b;
+		REAL more = REAL(k.size);
+		b.Width += k.align == 1 ? more * 2 : more;
+		if (k.align)
+			b.X -= more;
+		return b;
+	};
 	LinearGradientBrush brush(area, color(k.top), color(k.bottom), REAL(k.turn), TRUE);
-	if (pad > 0) {
+	if (pad > 0 || k.glow || k.shadow) {
 		GraphicsPath path;
 		FontFamily family;
 		font->GetFamily(&family);
-		RectF inside(REAL(pad) / 2, REAL(pad) / 2, REAL(w - pad), REAL(h - pad));
-		path.AddString(t.c_str(), INT(t.size()), &family, font->GetStyle(), font->GetSize(), inside, &f);
-		Pen pen(color(k.edge), REAL(pad));
-		pen.SetLineJoin(LineJoinRound);
-		g.DrawPath(&pen, &path);
+		RectF inside(REAL(room) + REAL(pad) / 2, REAL(room) + REAL(pad) / 2, REAL(text_w - pad), REAL(h - pad - room * 2));
+		path.AddString(t.c_str(), INT(t.size()), &family, font->GetStyle(), font->GetSize(), loose(inside), &f);
+		if (k.shadow) {
+			GraphicsPath under;
+			under.AddPath(&path, FALSE);
+			Matrix move(1, 0, 0, 1, REAL(k.drop()), REAL(k.drop()));
+			under.Transform(&move);
+			SolidBrush dark(Gdiplus::Color(170, 0, 0, 0));
+			g.FillPath(&dark, &under);
+		}
+		for (int n = HALO; k.glow && n; n--) {
+			Pen soft(color((k.halo & 0xFFFFFF) | 24u << 24), REAL(pad) + REAL(k.glow * 2 * n) / HALO);
+			soft.SetLineJoin(LineJoinRound);
+			g.DrawPath(&soft, &path);
+		}
+		if (pad) {
+			Pen pen(color(k.edge), REAL(pad));
+			pen.SetLineJoin(LineJoinRound);
+			g.DrawPath(&pen, &path);
+		}
 		g.FillPath(&brush, &path);
 	} else
-		g.DrawString(t.c_str(), INT(t.size()), font.get(), area, &f, &brush);
+		g.DrawString(t.c_str(), INT(t.size()), font.get(), loose(area), &f, &brush);
 	g.Flush(FlushIntentionSync);
 	premultiply(out.data(), size_t(w) * size_t(h));
 	return true;
@@ -164,12 +205,12 @@ bool draw_text(const Look &k, int &w, int &h, std::vector<uint8_t> &out)
 		return l;
 	};
 	PangoLayout *l = make(c);
-	int tw, th, pad = k.border + (k.shadow ? 4 : 0);
+	int tw, th, pad = k.border + k.room();
 	pango_layout_get_pixel_size(l, &tw, &th);
 	g_object_unref(l);
 	cairo_destroy(c);
 	cairo_surface_destroy(tiny);
-	w = std::clamp((k.box_w > 0 ? k.box_w : tw) + pad * 2, 2, 16384), h = std::clamp(th + pad * 2, 2, 16384);
+	w = std::clamp((k.box_w > 0 ? k.box_w : tw + k.gap) + pad * 2, 2, 16384), h = std::clamp(th + pad * 2, 2, 16384);
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
 	c = cairo_create(s);
 	l = make(c);
@@ -177,13 +218,27 @@ bool draw_text(const Look &k, int &w, int &h, std::vector<uint8_t> &out)
 	double a[4], b[4];
 	color(k.back, a);
 	cairo_set_source_rgba(c, a[0], a[1], a[2], a[3]);
-	cairo_paint(c);
+	if (double r = std::min({k.corner, w / 2, h / 2}); r > 0) {
+		constexpr double Q = 1.5707963267948966;
+		cairo_arc(c, r, r, r, 2 * Q, 3 * Q), cairo_arc(c, w - r, r, r, 3 * Q, 4 * Q), cairo_arc(c, w - r, h - r, r, 0, Q), cairo_arc(c, r, h - r, r, Q, 2 * Q);
+		cairo_close_path(c), cairo_fill(c);
+	} else
+		cairo_paint(c);
 	if (k.shadow) {
-		cairo_move_to(c, pad + 4, pad + 4);
-		cairo_set_source_rgba(c, 0, 0, 0, 1);
+		cairo_move_to(c, pad + k.drop(), pad + k.drop());
+		cairo_set_source_rgba(c, 0, 0, 0, 0.67);
 		pango_cairo_show_layout(c, l);
 	}
 	cairo_move_to(c, pad, pad);
+	if (k.glow) {
+		color(k.halo, a);
+		cairo_set_source_rgba(c, a[0], a[1], a[2], 24 / 255.0), cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
+		pango_cairo_layout_path(c, l);
+		for (int n = HALO; n; n--)
+			cairo_set_line_width(c, k.border * 2 + double(k.glow * 2 * n) / HALO), cairo_stroke_preserve(c);
+		cairo_new_path(c);
+		cairo_move_to(c, pad, pad);
+	}
 	if (k.border) {
 		color(k.edge, a);
 		cairo_set_source_rgba(c, a[0], a[1], a[2], a[3]);
@@ -239,13 +294,17 @@ class Text : public Source {
 		look.bold = flags & 1, look.italic = flags & 2, look.underline = flags & 4, look.strike = flags & 8;
 		look.smooth = flag(s, "antialiasing", true);
 		int lines = 0;
-#ifdef _WIN32
 		auto alpha = [&](const char *c, const char *o, int def) { return (uint32_t(num(s, c, 0xFFFFFF)) & 0xFFFFFF) | uint32_t(std::clamp(whole(s, o, def), 0, 100) * 255 / 100) << 24; };
+		look.back = alpha("bk_color", "bk_opacity", 0);
+		if (look.back >> 24)
+			look.margin = std::clamp(whole(s, "bk_margin"), 0, 400), look.corner = std::clamp(whole(s, "bk_round"), 0, 400);
+		look.glow = std::clamp(whole(s, "glow"), 0, 100), look.halo = uint32_t(num(s, "glow_color", 0xFFFFFF)) & 0xFFFFFF;
+		look.shadow = flag(s, "drop_shadow"), look.gap = std::clamp(whole(s, "gap"), 0, 4000);
+#ifdef _WIN32
 		bool from = flag(s, "read_from_file");
 		file = from ? text(s, "file") : "";
 		look.top = alpha("color", "opacity", 100), look.bottom = flag(s, "gradient") ? alpha("gradient_color", "gradient_opacity", 100) : look.top;
 		look.turn = num(s, "gradient_dir", 90);
-		look.back = alpha("bk_color", "bk_opacity", 0);
 		if (flag(s, "outline"))
 			look.edge = alpha("outline_color", "outline_opacity", 100), look.border = std::clamp(whole(s, "outline_size", 2), 0, 100);
 		look.vertical = flag(s, "vertical");
@@ -262,8 +321,7 @@ class Text : public Source {
 		if (Str st = text(f, "style"); !st.empty() && !(flags & 3))
 			look.face += " " + st;
 		if (flag(s, "outline"))
-			look.border = 2, look.edge = 0xFF000000;
-		look.shadow = flag(s, "drop_shadow");
+			look.border = std::clamp(whole(s, "outline_size", 4) / 2, 1, 50), look.edge = alpha("outline_color", "outline_opacity", 100);
 		look.box_w = whole(s, "custom_width"), look.wrap = flag(s, "word_wrap");
 		if (flag(s, "log_mode") && from)
 			lines = std::max(1, whole(s, "log_lines", 6));
@@ -327,6 +385,47 @@ class Text : public Source {
 		return {tex, false, mark};
 	}
 };
+/// Las letras instaladas, una sola vez y en orden.
+json list_fonts()
+{
+	std::set<Str> l;
+#ifdef _WIN32
+	LOGFONTW any = {};
+	any.lfCharSet = DEFAULT_CHARSET;
+	HDC dc = CreateCompatibleDC(nullptr);
+	EnumFontFamiliesExW(dc, &any, [](const LOGFONTW *f, const TEXTMETRICW *, DWORD, LPARAM to) -> int {
+		// Las que empiezan con @ son para escribir en vertical en idiomas de Asia.
+		if (f->lfFaceName[0] && f->lfFaceName[0] != L'@') {
+			char name[LF_FACESIZE * 4] = {};
+			WideCharToMultiByte(CP_UTF8, 0, f->lfFaceName, -1, name, int(sizeof name) - 1, nullptr, nullptr);
+			reinterpret_cast<std::set<Str> *>(to)->insert(name);
+		}
+		return 1;
+	}, LPARAM(&l), 0);
+	DeleteDC(dc);
+#else
+	PangoFontFamily **all = nullptr;
+	int n = 0;
+	pango_font_map_list_families(pango_cairo_font_map_get_default(), &all, &n);
+	for (int i = 0; i < n; i++)
+		l.insert(pango_font_family_get_name(all[i]));
+	g_free(all);
+#endif
+	return l;
+}
+/// Lo que comparten las dos formas de escribir: el fondo, el brillo y la sombra.
+void add_look(json &f, const json &s)
+{
+	f.push_back(form::color("bk_color", "Color del fondo")), f.push_back(form::whole("bk_opacity", "Opacidad del fondo", 0, 100, 1, "%", true));
+	if (whole(s, "bk_opacity") > 0)
+		f.push_back(form::whole("bk_margin", "Margen del fondo", 0, 200, 1, "", true)), f.push_back(form::whole("bk_round", "Esquinas redondeadas", 0, 200, 1, "", true));
+	f.push_back(form::whole("glow", "Brillo", 0, 60, 1, "", true));
+	if (whole(s, "glow") > 0)
+		f.push_back(form::color("glow_color", "Color del brillo"));
+	f.push_back(form::toggle("drop_shadow", "Texto sombreado"));
+	if (whole(s, "gap") > 0)
+		f.push_back(form::whole("gap", "Espacio entre repeticiones", 1, 2000, 1, "", true));
+}
 const char *FILES = "Archivos de texto (*.txt);;Todos los archivos (*.*)";
 #ifdef _WIN32
 json fields(const json &s, Source *)
@@ -346,7 +445,8 @@ json fields(const json &s, Source *)
 		form::choice("transform", "Transformación de Texto", opts({{"Ninguno", 0}, {"Mayúscula", 1}, {"Minúscula", 2}, {"Primera letra en mayúscula", 3}}), "entero"), form::toggle("vertical", "Vertical"), form::color("color", "Color"), form::whole("opacity", "Opacidad", 0, 100, 1, "%", true), form::toggle("gradient", "Degradado")});
 	if (flag(s, "gradient"))
 		add({form::color("gradient_color", "Color del degradado"), form::whole("gradient_opacity", "Opacidad del degradado", 0, 100, 1, "%", true), form::real("gradient_dir", "Dirección del degradado", 0, 360, 0.1, "°", true)});
-	add({form::color("bk_color", "Color del fondo"), form::whole("bk_opacity", "Opacidad del fondo", 0, 100, 1, "%", true), form::choice("align", "Alineamiento", opts({{"Izquierda", "left"}, {"Centrado", "center"}, {"Derecha", "right"}})),
+	add_look(f, s);
+	add({form::choice("align", "Alineamiento", opts({{"Izquierda", "left"}, {"Centrado", "center"}, {"Derecha", "right"}})),
 		form::choice("valign", "Alineación vertical", opts({{"Arriba", "top"}, {"Centrado", "center"}, {"Abajo", "bottom"}})), form::toggle("outline", "Contorno")});
 	if (flag(s, "outline"))
 		add({form::whole("outline_size", "Tamaño del contorno", 1, 20, 1, "", true), form::color("outline_color", "Color del contorno"), form::whole("outline_opacity", "Opacidad del contorno", 0, 100, 1, "%", true)});
@@ -359,7 +459,7 @@ json fields(const json &s, Source *)
 	return f;
 }
 Register text_source({"text_gdiplus_v3", "text_gdiplus", "Texto (GDI+)", true, false, false,
-	{{"font", {{"face", "Arial"}, {"size", 256}}}, {"align", "left"}, {"valign", "top"}, {"color", 0xFFFFFF}, {"opacity", 100}, {"gradient_color", 0xFFFFFF}, {"gradient_opacity", 100}, {"gradient_dir", 90.0}, {"bk_color", 0}, {"bk_opacity", 0}, {"outline_size", 2}, {"outline_color", 0xFFFFFF}, {"outline_opacity", 100},
+	{{"font", {{"face", "Arial"}, {"size", 256}}}, {"align", "left"}, {"valign", "top"}, {"color", 0xFFFFFF}, {"opacity", 100}, {"gradient_color", 0xFFFFFF}, {"gradient_opacity", 100}, {"gradient_dir", 90.0}, {"bk_color", 0}, {"bk_opacity", 0}, {"glow_color", 0xFFFFFF}, {"outline_size", 2}, {"outline_color", 0xFFFFFF}, {"outline_opacity", 100},
 		{"chatlog_lines", 6}, {"extents_wrap", true}, {"extents_cx", 100}, {"extents_cy", 100}, {"transform", 0}, {"antialiasing", true}},
 	fields, maker<Text>()});
 #else
@@ -373,11 +473,21 @@ json fields(const json &s, Source *)
 		f.push_back(form::toggle("log_mode", "Modo de registro de chat"));
 		f.push_back(form::whole("log_lines", "Líneas de registro de chat", 1, 1000));
 	}
-	for (json x : {form::color("color1", "Color 1", true), form::color("color2", "Color 2", true), form::toggle("outline", "Contorno"), form::toggle("drop_shadow", "Texto sombreado"), form::whole("custom_width", "Ancho de texto personalizado", 0, 4096), form::toggle("word_wrap", "Ajuste de línea")})
+	for (json x : {form::color("color1", "Color 1", true), form::color("color2", "Color 2", true), form::toggle("outline", "Contorno")})
+		f.push_back(x);
+	if (flag(s, "outline"))
+		f.push_back(form::whole("outline_size", "Tamaño del contorno", 1, 20, 1, "", true)), f.push_back(form::color("outline_color", "Color del contorno"));
+	add_look(f, s);
+	for (json x : {form::whole("custom_width", "Ancho de texto personalizado", 0, 4096), form::toggle("word_wrap", "Ajuste de línea")})
 		f.push_back(x);
 	return f;
 }
 Register text_source({"text_ft2_source_v2", "text_ft2_source", "Texto", true, false, false,
-	{{"font", {{"face", "Sans Serif"}, {"size", 256}, {"flags", 0}, {"style", ""}}}, {"antialiasing", true}, {"word_wrap", false}, {"outline", false}, {"drop_shadow", false}, {"log_lines", 6}, {"color1", 0xFFFFFFFF}, {"color2", 0xFFFFFFFF}}, fields, maker<Text>()});
+	{{"font", {{"face", "Sans Serif"}, {"size", 256}, {"flags", 0}, {"style", ""}}}, {"antialiasing", true}, {"word_wrap", false}, {"outline", false}, {"outline_size", 4}, {"outline_color", 0}, {"glow_color", 0xFFFFFF}, {"bk_color", 0}, {"bk_opacity", 0}, {"drop_shadow", false}, {"log_lines", 6}, {"color1", 0xFFFFFFFF}, {"color2", 0xFFFFFFFF}}, fields, maker<Text>()});
 #endif
+}
+json fonts()
+{
+	static const json l = list_fonts();
+	return l;
 }

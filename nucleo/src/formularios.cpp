@@ -40,6 +40,7 @@ void describe_kinds(json &out)
 	out["transiciones"] = transition_kinds();
 	out["codificadores"] = encoder_kinds();
 	out["altavoces"] = monitor_devices();
+	out["letras"] = fonts();
 }
 void describe_properties(const json &in, json &out)
 {

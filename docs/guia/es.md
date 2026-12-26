@@ -93,6 +93,15 @@ Twitch no permite mostrar en su directo el chat de otras plataformas. La app avi
 
 Abre el menú {Paneles} y marca {Actividad}. Ahí se crean, y la gente participa escribiendo en el chat. Para mostrarlos en tu directo, agrega el widget {Encuesta y sorteo}.
 
+### 6. Cuenta atrás que cambia con las donaciones
+
+1. Agrega el widget {Reloj y cuenta atrás}, escribe el {Tiempo de la cuenta} y pulsa {Empezar}.
+2. En {Donaciones}, elige {Suma tiempo} o {Resta tiempo} y cuántos segundos vale cada una.
+3. Pulsa {Probar donación} para ver qué pasaría. Tu cuenta de verdad no se mueve.
+4. En {Conexión con tus canales}, revisa que TikTok y Kick digan {Conectado}. TikTok solo se conecta mientras estás en directo.
+
+Cuentan los regalos de TikTok, los Kicks y las suscripciones de Kick, y las suscripciones, bits y Super Chat de Twitch y YouTube.
+
 ## Grabar
 
 En {Ajustes}, {Grabación}, eliges el formato, la calidad y la carpeta. MKV, MP4, MOV, TS y FLV se guardan en vivo. AVI, WebM, GIF, MP3, M4A, WAV, FLAC y OPUS se crean al terminar.
@@ -132,6 +141,7 @@ En {Ajustes}, {Grabación}, eliges el formato, la calidad y la carpeta. MKV, MP4
 - Deja el códec en **H.264**. Kick, Twitch, TikTok y Facebook salen siempre en H.264 aunque elijas otro.
 - Si un destino falla, su error queda escrito debajo del nombre. Los demás siguen.
 - Si una plataforma corta enseguida varias veces, suele ser la clave.
+- En {Ajustes}, {Salida}, elige {Personalizado} para poner la resolución, los fotogramas y el bitrate que quieras. Al final pulsa {Guardar cambios}.
 
 ### Retraso para partidas competitivas
 

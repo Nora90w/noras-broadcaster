@@ -436,7 +436,8 @@ pub async fn probar(app: &AppHandle, bot: &Value, idioma: &str, texto: &str) -> 
     for v in l {
         if let Ok(mut b) = wav(app.clone(), v, texto.into(), vel).await {
             volumen(&mut b, vol);
-            return tauri::async_runtime::spawn_blocking(move || sonar_vigilado(b)).await.map_err(|e| e.to_string())?;
+            let turno = TURNO.load(Relaxed);
+            return tauri::async_runtime::spawn_blocking(move || sonar_vigilado(b, turno)).await.map_err(|e| e.to_string())?;
         }
     }
     crate::chat::speak(texto.into(), vel, vol, Some(elegida.to_string())).await
@@ -462,22 +463,23 @@ pub async fn preparar(app: &AppHandle, voz: String, texto: String, vel: f32, vol
 }
 /// Toca un sonido preparado y espera a que termine. Si lo callaron antes, no suena.
 pub async fn tocar(n: u64) -> Result<(), String> {
+    let turno = TURNO.load(Relaxed);
     let b = {
         let mut l = LISTOS.lock().unwrap();
         l.iter().position(|x| x.0 == n).map(|i| l.remove(i).1)
     };
     let Some(b) = b else { return Ok(()) };
-    tauri::async_runtime::spawn_blocking(move || sonar_vigilado(b)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || sonar_vigilado(b, turno)).await.map_err(|e| e.to_string())?
 }
 fn segundos(b: &[u8]) -> f32 {
     let n = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as f32;
     if b.len() > 44 { (b.len() - 44) as f32 / n(28).max(1.0) } else { 0.0 }
 }
 /// Si el equipo de sonido se queda pegado (por ejemplo, al desconectar los audífonos), el bot no espera para siempre: sigue con el próximo.
-fn sonar_vigilado(b: Vec<u8>) -> Result<(), String> {
+fn sonar_vigilado(b: Vec<u8>, turno: u64) -> Result<(), String> {
     let tope = Duration::from_secs_f32(segundos(&b) + 5.0);
     let (avisa, espera) = std::sync::mpsc::channel();
-    std::thread::spawn(move || avisa.send(sonar(&b)));
+    std::thread::spawn(move || avisa.send(if turno == TURNO.load(Relaxed) { sonar(&b, turno) } else { Ok(()) }));
     espera.recv_timeout(tope).unwrap_or_else(|_| {
         std::thread::spawn(cortar);
         Err("El sonido del equipo no respondió.".into())
@@ -511,7 +513,7 @@ pub fn de_windows(texto: &str, vel: f32, vol: f32, voz: Option<&str>) -> Result<
     }
     nivel(&mut b);
     volumen(&mut b, vol);
-    sonar_vigilado(b)
+    sonar_vigilado(b, turno)
 }
 static TURNO: AtomicU64 = AtomicU64::new(0);
 /// Corta la voz que esté sonando.
@@ -521,10 +523,7 @@ pub fn parar() {
     cortar();
 }
 fn cortar() {
-    #[cfg(windows)]
-    unsafe {
-        let _ = windows::Win32::Media::Audio::PlaySoundA(None, None, Default::default());
-    }
+    // En Windows, el que suena mira TURNO y se corta solo.
     #[cfg(not(windows))]
     if let Some(p) = SUENA.lock().unwrap().as_mut() {
         let _ = p.kill();
@@ -543,13 +542,39 @@ fn volumen(b: &mut [u8], v: f32) {
     }
 }
 #[cfg(windows)]
-fn sonar(b: &[u8]) -> Result<(), String> {
-    use windows::Win32::Media::Audio::{PlaySoundA, SND_MEMORY, SND_NODEFAULT, SND_SYNC};
-    let bien = unsafe { PlaySoundA(windows::core::PCSTR(b.as_ptr()), None, SND_MEMORY | SND_NODEFAULT | SND_SYNC) };
-    if bien.as_bool() { Ok(()) } else { Err("No pude reproducir la voz.".into()) }
+fn sonar(b: &[u8], turno: u64) -> Result<(), String> {
+    // Cada mensaje abre su propia salida. Con PlaySound había una sola para toda la app: callar al bot mientras hablaba tenía que
+    // esperar a que terminara, y si una se quedaba pegada no volvía a sonar ninguna.
+    use windows::Win32::Media::Audio::{waveOutClose, waveOutOpen, waveOutPrepareHeader, waveOutReset, waveOutUnprepareHeader, waveOutWrite, CALLBACK_NULL, HWAVEOUT, WAVEFORMATEX, WAVEHDR, WAVE_FORMAT_PCM, WAVE_MAPPER, WHDR_DONE};
+    if b.len() <= 44 {
+        return Ok(());
+    }
+    let n = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+    let hz = u32::from_le_bytes([b[24], b[25], b[26], b[27]]);
+    let (canales, bits) = (n(22), n(34));
+    let junto = canales * bits / 8;
+    let formato = WAVEFORMATEX { wFormatTag: WAVE_FORMAT_PCM as u16, nChannels: canales, nSamplesPerSec: hz, nAvgBytesPerSec: hz * junto as u32, nBlockAlign: junto, wBitsPerSample: bits, cbSize: 0 };
+    let (mut h, medida) = (HWAVEOUT::default(), std::mem::size_of::<WAVEHDR>() as u32);
+    unsafe {
+        if waveOutOpen(Some(&mut h), WAVE_MAPPER, &formato, 0, 0, CALLBACK_NULL) != 0 {
+            return Err("No pude reproducir la voz.".into());
+        }
+        let mut c = WAVEHDR { lpData: windows::core::PSTR(b[44..].as_ptr() as *mut u8), dwBufferLength: (b.len() - 44) as u32, ..Default::default() };
+        let bien = waveOutPrepareHeader(h, &mut c, medida) == 0 && waveOutWrite(h, &mut c, medida) == 0;
+        // Si se desconecta el equipo de sonido, no avisa que terminó: se deja de esperar.
+        let tope = Instant::now() + Duration::from_secs_f32(segundos(b) + 4.0);
+        while bien && Instant::now() < tope && std::ptr::read_volatile(&raw const c.dwFlags) & WHDR_DONE == 0 && turno == TURNO.load(Relaxed) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // Devuelve el sonido que quede sin tocar: después de esto Windows ya no lo lee.
+        waveOutReset(h);
+        waveOutUnprepareHeader(h, &mut c, medida);
+        waveOutClose(h);
+        if bien { Ok(()) } else { Err("No pude reproducir la voz.".into()) }
+    }
 }
 #[cfg(not(windows))]
-fn sonar(b: &[u8]) -> Result<(), String> {
+fn sonar(b: &[u8], _: u64) -> Result<(), String> {
     for (que, args) in [("paplay", &[][..]), ("pw-play", &["-"][..]), ("aplay", &["-q"][..])] {
         let Ok(mut p) = Command::new(que).args(args).stdin(Stdio::piped()).stderr(Stdio::null()).spawn() else { continue };
         let entra = p.stdin.take();
@@ -610,6 +635,25 @@ fn medida(b: &mut [u8]) {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// Callar corta el sonido al momento y el próximo suena entero. Pide un equipo de sonido:
+    /// cargo test callar_corta -- --ignored
+    #[test]
+    #[ignore]
+    fn callar_corta_y_el_proximo_suena() {
+        let tono = |s: usize| con_cabecera(&(0..22050 * s).flat_map(|i| (((i as f32 * 0.12).sin() * 3000.0) as i16).to_le_bytes()).collect::<Vec<_>>(), 22050);
+        let suena = |s: usize| { let (b, t) = (tono(s), TURNO.load(Relaxed)); std::thread::spawn(move || { let a = Instant::now(); (sonar_vigilado(b, t), a.elapsed()) }) };
+        for _ in 0..5 {
+            let h = suena(4);
+            std::thread::sleep(Duration::from_millis(500));
+            let a = Instant::now();
+            parar();
+            assert!(a.elapsed() < Duration::from_millis(200), "callar espera: {:?}", a.elapsed());
+            let (r, d) = h.join().unwrap();
+            assert!(r.is_ok() && d < Duration::from_millis(900), "no se cortó: {r:?} {d:?}");
+            let (r, d) = suena(1).join().unwrap();
+            assert!(r.is_ok() && d > Duration::from_millis(900) && d < Duration::from_millis(2500), "no sonó: {r:?} {d:?}");
+        }
+    }
     /// Baja todas las voces como lo hace la app y las hace hablar una por una. Tarda y usa internet, por eso se pide aparte:
     /// NORA_VOZ=<carpeta voz> PRUEBA_VOCES=<frases.json> xvfb-run cargo test todas_las_voces -- --ignored --nocapture
     /// `frases.json` es { idioma: frase }. Deja un WAV por voz e idioma junto a ese archivo.

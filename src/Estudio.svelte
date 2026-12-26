@@ -3,7 +3,7 @@
   import { app, abrir, retraducir, ajuste, cambio, accion, avisar, cerrarAviso, deshacer, rehacer, enMarcha, pasarAlAire, lienzoActual, irA, escenasDe, motor } from './nucleo/estado.svelte.js'
   import { preparar, acomodar, quitar, duplicar, copiar, pegar, empujar, menu, elegido } from './nucleo/acciones.svelte.js'
   import { idioma, t } from './nucleo/idioma.svelte.js'
-  import { MENUS, conObs, completa } from './nucleo/menus.js'
+  import { MENUS, conObs, completa, ofrecer, actualizar } from './nucleo/menus.js'
   import { minutos } from './nucleo/documento.js'
   import { traerViejos } from './nucleo/juegos.svelte.js'
   import Icono from './nucleo/Icono.svelte'
@@ -27,7 +27,7 @@
   // Sin nada elegido, la edición deja su lugar al chat.
   const vacio = (id, lado) => id === 'propiedades' && lado !== 'abajo' && !app.panel && !elegido()
   const PANELES = { escenas: ['Escenas', Escenas], fuentes: ['Fuentes', Fuentes], mezclador: ['Mezclador', Mezclador], destinos: ['Destinos', Destinos], controles: ['Controles', Controles], propiedades: ['Edición', Propiedades], estadisticas: ['Rendimiento', Estadisticas], chat: ['Chat', Chat], actividad: ['Actividad', Actividad], botones: ['Botones', Botones] }
-  let bajando = $state(null), error = $state(''), ahora = $state(Date.now())
+  let error = $state(''), ahora = $state(Date.now())
   const ui = $derived(app.doc?.interfaz)
   const activos = $derived(app.doc?.lienzos.filter((l) => l.on !== false) ?? [])
   const actual = $derived(app.doc && lienzoActual())
@@ -35,7 +35,9 @@
   onMount(async () => {
     try { await abrir() } catch (e) { error = String(e); return }
     traerViejos()
-    if (ui.buscar_version) invoke('buscar_version').then((v) => (app.nueva = v)).catch(() => {})
+    // Al abrir y cada seis horas, sin molestar durante un directo o una grabación.
+    const busca = () => ui.buscar_version && !enMarcha('') && app.bajando === null && ofrecer(true).catch(() => {})
+    busca(); setInterval(busca, 6 * 3600 * 1000)
     if (ui.ver_estadisticas && oculto('estadisticas')) verPanel('estadisticas', true)
   })
   let listoYa = false
@@ -51,7 +53,7 @@
     invoke('atajos', { lista: l }).then((m) => m.length && avisar(t('Otro programa ya usa estos atajos: {0}', m.join(', ')), true))
   })
   $effect(() => { if (enMarcha('')) { const i = setInterval(() => (ahora = Date.now()), 1000); return () => clearInterval(i) } })
-  listen('actualizando', (e) => (bajando = e.payload ?? 0))
+  listen('actualizando', (e) => (app.bajando = e.payload ?? 0))
   const medidas = () => requestAnimationFrame(() => dispatchEvent(new Event('nora-medidas')))
 
   const vivoDesde = $derived(Math.min(...Object.values(app.salidas).filter((s) => s.desde).map((s) => s.desde)))
@@ -116,7 +118,6 @@
       : app.elegidos.length && !e.target.closest('input') && { arrowleft: () => empujar(-paso, 0), arrowright: () => empujar(paso, 0), arrowup: () => empujar(0, -paso), arrowdown: () => empujar(0, paso) }[k]
     if (h) { e.preventDefault(); h() }
   }
-  async function actualizar() { bajando = 0; try { await invoke('actualizar') } catch (e) { avisar(e, true) } bajando = null }
   // La página de ajustes tapa la vista previa, que es una ventana aparte: hay que esconderla.
   $effect(() => { app.tapada = app.pagina || app.pregunta ? 1 : 0 })
 </script>
@@ -154,7 +155,7 @@
       <button class="icono" class:si={app.eligiendo} title={t('Elegir una parte de la pantalla. También sirve Alt y arrastrar.')} aria-label={t('Elegir una parte')} onclick={() => (app.eligiendo = !app.eligiendo)}><Icono n="recorte" /></button>
       <button class="icono" title={t('Paneles y guías')} aria-label={t('Paneles y guías')} onclick={menuVer}><Icono n="ojo" /></button>
       <span class="crece"></span>
-      {#if app.nueva}<button class="principal" disabled={bajando !== null || enMarcha('')} title={enMarcha('') ? t('Detén la transmisión o la grabación antes de actualizar.') : app.nueva.notas} onclick={actualizar}>{bajando !== null ? t('Descargando {0} %', Math.round(bajando * 100)) : t('Actualizar a la {0}', app.nueva.version)}</button>{/if}
+      {#if app.nueva}<button class="principal" disabled={app.bajando !== null || enMarcha('')} title={enMarcha('') ? t('Detén la transmisión o la grabación antes de actualizar.') : app.nueva.notas} onclick={actualizar}>{app.bajando !== null ? t('Descargando {0} %', Math.round(app.bajando * 100)) : t('Actualizar a la {0}', app.nueva.version)}</button>{/if}
       {#if app.convirtiendo.length}<span class="tenue">{t('Creando {0}…', app.convirtiendo.join(', '))}</span>{/if}
       {#if saleEn}<span class="marca">{t('SALE EN {0}', minutos(saleEn))}</span>{:else if enMarcha('directo:')}<span class="marca vivo">{t('EN VIVO')}</span>{/if}
       {#if enMarcha('grabar:')}<span class="marca graba">REC</span>{/if}

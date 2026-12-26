@@ -299,7 +299,7 @@ pub async fn kick_datos(name: String, otra: bool) -> Result<Value, String> {
     mensajes.truncate(15);
     mensajes.reverse();
     let ws = std::env::var("NORA_KICK_WS").unwrap_or_else(|_| format!("wss://ws-{zona}.pusher.com"));
-    Ok(json!({ "sala": sala, "url": format!("{ws}/app/{clave}?protocol=7&client=js&version=8.4.0&flash=false"), "mensajes": mensajes }))
+    Ok(json!({ "sala": sala, "canal": id, "url": format!("{ws}/app/{clave}?protocol=7&client=js&version=8.4.0&flash=false"), "mensajes": mensajes }))
 }
 /// El directo que un canal de YouTube tiene ahora mismo.
 #[tauri::command]

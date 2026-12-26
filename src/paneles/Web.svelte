@@ -5,10 +5,12 @@
   import { WIDGETS } from '../nucleo/widgets.js'
   import { t } from '../nucleo/idioma.svelte.js'
   import Campo from './Campo.svelte'
+  import Reloj from './Reloj.svelte'
   let { f } = $props()
   const { emit } = window.__TAURI__.event
   const m = $derived(WIDGETS[f.ajustes.clase])
-  let url = $state(''), minutos = $state(5)
+  const conFondo = $derived((f.ajustes.opacidad ?? 0) > 0)
+  let url = $state('')
   $effect(() => { url = f.ajustes.url ?? '' })
   const poner = (k, v) => cambio((d) => {
     // Al cambiar el tamaño de la página, la fuente conserva su escala en la escena.
@@ -21,16 +23,15 @@
 </script>
 
 {#each m.campos as c (c.clave)}
-  {#if c.clave === 'url'}
+  {#if c.clave === 'fondo'}<label class="fila"><input type="checkbox" checked={conFondo} onchange={(e) => poner('opacidad', e.target.checked ? 0.9 : 0)} /> {t('Con fondo')}</label>{/if}
+  {#if !conFondo && (c.clave === 'fondo' || c.clave === 'opacidad')}<!-- Sin fondo, su color y su opacidad no hacen nada. -->
+  {:else if c.clave === 'url'}
     <form class="campo" onsubmit={(e) => { e.preventDefault(); cargar() }}><label for="url">{t(c.nombre)}</label><div class="fila"><input id="url" type="text" placeholder="https://…" bind:value={url} /><button class="principal">{t('Cargar')}</button></div></form>
   {:else if c.clase === 'tono'}
     <label class="fila"><input type="color" value={f.ajustes[c.clave]} oninput={(e) => poner(c.clave, e.target.value)} /> {t(c.nombre)}</label>
-  {:else}<Campo c={trad(c)} valores={f.ajustes} {poner} />{/if}
+  {:else if !(f.ajustes.clase === 'reloj' && c.clave === 'fin' && f.ajustes.modo !== 'atras')}<Campo c={trad(c)} valores={f.ajustes} {poner} />{/if}
+  {#if f.ajustes.clase === 'reloj' && f.ajustes.modo !== 'hora' && c.clave === 'modo'}<Reloj {f} {poner} parte="marcha" />{#if f.ajustes.modo === 'atras'}<Reloj {f} {poner} parte="donaciones" /><b>{t('Aspecto')}</b>{/if}{/if}
 {/each}
-{#if f.ajustes.clase === 'reloj' && f.ajustes.modo !== 'hora'}
-  <div class="fila">{#if f.ajustes.modo === 'atras'}<input type="number" min="1" max="600" aria-label={t('Minutos')} bind:value={minutos} /> {t('minutos')}{/if}
-    <button class="principal" onclick={() => poner(...(f.ajustes.modo === 'atras' ? ['hasta', Date.now() + (minutos || 1) * 60000] : ['desde', Date.now()]))}>{t('Empezar')}</button></div>
-{/if}
 {#if f.ajustes.clase === 'chat'}<button onclick={probar}>{t('Probar')}</button>{/if}
 {#if f.ajustes.clase === 'chat'}<p class="tenue">{t('Para ver cada chat por separado, agrega un chat en pantalla por plataforma.')}</p>{#if chatAjeno(app.doc).some((x) => x.id === f.id)}<p class="aviso">{t('Este chat sale en tu directo de Twitch con mensajes de otra plataforma, y Twitch no lo permite. Elige «Twitch» o ponlo en otro lienzo.')}</p>{/if}{/if}
 {#if m.nota}<p class="tenue">{t(m.nota)}</p>{/if}

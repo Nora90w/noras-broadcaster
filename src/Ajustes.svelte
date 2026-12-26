@@ -1,20 +1,18 @@
 <script>
-  import { app, ajuste, cambio, avisar, motor, uid, enMarcha, enviar, usarH264 } from './nucleo/estado.svelte.js'
+  import { app, ajuste, cambio, avisar, motor, uid, enMarcha, enviar } from './nucleo/estado.svelte.js'
   import { JUEGOS, nombres, usar, crear, renombrar, borrar, exportar, importar } from './nucleo/juegos.svelte.js'
   import { buscar } from './nucleo/menus.js'
   import { t, IDIOMAS } from './nucleo/idioma.svelte.js'
-  import { RETRASO_MAX, espacioRetraso, minutos } from './nucleo/documento.js'
+  import { medirLienzo } from './nucleo/documento.js'
+  import AjustesSalida from './AjustesSalida.svelte'
   import AjustesMacros from './AjustesMacros.svelte'
   import AjustesRemoto from './AjustesRemoto.svelte'
   import AjustesChat from './AjustesChat.svelte'
-  import Formulario from './paneles/Formulario.svelte'
   import Calidad from './paneles/Calidad.svelte'
   const { invoke } = window.__TAURI__.core
   const { open } = window.__TAURI__.dialog
   const PAGINAS = [['general', 'General'], ['salida', 'Salida'], ['video', 'Video y lienzos'], ['grabar', 'Grabación'], ['sonido', 'Sonido'], ['chat', 'Chat y bot'], ['macros', 'Botones y macros'], ['remoto', 'Control remoto'], ['atajos', 'Atajos'], ['perfiles', 'Perfiles y colecciones'], ['acerca', 'Diagnóstico']]
   const d = $derived(app.doc), marcha = $derived(enMarcha(''))
-  let programada = $state(false)
-  invoke('gpu_programada').then((x) => (programada = x)).catch(() => {})
   const FPS = [['10/1', '10'], ['20/1', '20'], ['24000/1001', '24 NTSC'], ['24/1', '24'], ['25/1', '25 PAL'], ['30000/1001', '29.97'], ['30/1', '30'], ['48/1', '48'], ['50/1', '50 PAL'], ['60000/1001', '59.94'], ['60/1', '60'], ['120/1', '120'], ['144/1', '144'], ['165/1', '165'], ['240/1', '240'], ['360/1', '360']]
   function fraccion(f, n, e) {
     f = Math.round(f); n = Math.round(n)
@@ -27,32 +25,14 @@
     return k && Math.ceil((k + (d.grabar.audio || d.salida.audio)) * r.segundos / 8000)
   })
   const VIVOS = ['mkv', 'mp4', 'mov', 'ts', 'flv'], DESPUES = ['avi', 'webm', 'gif', 'mp3', 'm4a', 'wav', 'flac', 'opus']
-  const cods = $derived((app.tipos.codificadores ?? []).filter((c) => c.imagen && c.codec === d.salida.codec))
   const alternar = (f, parte = 'grabar') => ajuste((x) => { const l = x[parte].formatos; x[parte].formatos = l.includes(f) ? l.filter((y) => y !== f) : [...l, f]; if (!x[parte].formatos.length) x[parte].formatos = [parte === 'grabar' ? 'mkv' : 'mp4'] })
-  // Perfiles de consumo: cambian lo que más pesa, y todo se puede retocar después.
-  const RITMO = { ligero: { calidad: 'minimo', fps: 30, bitrate: 4500, alto: 720 }, equilibrado: { calidad: 'minimo', fps: 60, bitrate: 6000, alto: 1080 }, alto: { calidad: 'maxima', fps: 60, bitrate: 8000, alto: 1080 } }
-  function ritmo(k) {
-    if (marcha) return avisar(t('Detén la transmisión y la grabación para cambiar esto.'))
-    const r = RITMO[k]
-    cambio((x) => { x.fps = r.fps; x.fps_den = 1; x.fps_tipo = 'comun'; x.lienzos.forEach((l) => medir(x, l, r.alto)) })
-    ajuste((x) => Object.assign(x.salida, { calidad: r.calidad, bitrate: r.bitrate, ritmo: k }))
-  }
-  /** Cambia el tamaño de un lienzo y lleva todo lo que tiene a la nueva escala. */
-  function medir(x, l, alto, w, h) {
-    if (alto) { const k = alto / Math.min(l.w, l.h); w = Math.round((l.w * k) / 4) * 4; h = Math.round((l.h * k) / 2) * 2 }
-    w = Math.max(64, Math.min(8192, w)); h = Math.max(64, Math.min(8192, h))
-    const kx = w / l.w, ky = h / l.h
-    x.escenas.filter((e) => e.lienzo === l.id).forEach((e) => e.elementos.forEach((i) => { i.x = Math.round(i.x * kx); i.y = Math.round(i.y * ky); i.w = Math.round(i.w * kx); i.h = Math.round(i.h * ky) }))
-    l.w = w; l.h = h
-  }
+  const medir = medirLienzo
   function agregarLienzo() {
     const id = uid(), e = uid(), g = d.escenas.find((x) => x.lienzo === d.lienzos[0].id)
     ajuste((x) => { x.lienzos.push({ id, nombre: t('Cuadrado'), w: 1080, h: 1080, on: true, escena: e }); x.escenas.push({ id: e, nombre: g.nombre, lienzo: id, grupo: g.grupo, elementos: g.elementos.slice(0, 1).map((i) => ({ ...$state.snapshot(i), id: uid(), x: 0, y: 0, w: 1080, h: 1080, encaje: 'llenar' })) }) })
   }
   const quitarLienzo = (l) => ajuste((x) => { x.lienzos = x.lienzos.filter((y) => y.id !== l.id); x.escenas = x.escenas.filter((y) => y.lienzo !== l.id); x.destinos.forEach((y) => { if (y.lienzo === l.id) y.lienzo = x.lienzos[0].id }); if (app.lienzo === l.id) app.lienzo = x.lienzos[0].id })
 
-  const espacio = $derived(espacioRetraso(app.doc))
-  const memoria = $derived(Math.round(espacio.ram))
   const ACCIONES = $derived([['todo', 'Empezar o detener todo'], ['transmitir', 'Transmitir'], ['grabar', 'Grabar'], ['pausar', 'Pausar grabación'], ['guardar_repeticion', 'Guardar repetición'], ['foto', 'Tomar una foto'], ...(d.atajos.mudo ? [['mudo', 'Silenciar micrófono']] : []), ...d.fuentes.filter((f) => f.global).map((f) => ['mudo:' + f.id, t('Silenciar {0}', f.nombre)]), ...d.escenas.filter((e) => e.lienzo === d.lienzos[0].id && !e.esGrupo).map((e) => ['escena:' + e.id, t('Ir a {0}', e.nombre)]), ...d.macros.map((m) => ['macro:' + m.id, m.nombre])])
   const bonito = (k) => (k ?? '').replaceAll('+', ' + ').replace(/Key|Digit/g, '')
   function tecla(e, a) {
@@ -112,26 +92,7 @@
       {@render opciones([['inicio_oculto', 'Empezar escondida junto al reloj'], ['seguir_oculto', 'Al cerrar la ventana, seguir junto al reloj']])}
       <div class="campo"><button class="ancho" onclick={() => { app.pagina = null; invoke('aligerar') }}>{t('Cerrar la ventana y seguir en segundo plano')}</button><span class="tenue">{t('Libera la memoria de la ventana. Vuelve a abrirla desde el icono junto al reloj.')}</span></div>
     {:else if app.pagina === 'salida'}
-      <h2>{t('Salida')}</h2>
-      <label class="fila"><input type="checkbox" checked={d.salida.juego} onchange={(e) => ajuste((x) => (x.salida.juego = e.target.checked))} /> {t('Modo juego: dar prioridad a los FPS del juego')}</label>
-      <p class="tenue">{t('Con otra ventana al frente, la vista previa baja a unos 10 cuadros por segundo, y el juego se copia solo las veces que el directo necesita. Lo que ven tus espectadores no baja.')}</p>
-      {#if programada}<div class="campo">{t('¿La grabación se ve a tirones?')}<span class="tenue">{t('Windows tiene encendida la programación de GPU acelerada por hardware, que en algunos equipos traba la captura. Puedes apagarla y reiniciar.')}</span><button class="ancho" onclick={() => invoke('abrir_graficos').catch((e) => avisar(e, true))}>{t('Abrir la configuración de gráficos')}</button></div>{/if}
-      <fieldset disabled={marcha}>
-        <div class="campo">{t('Rendimiento')}<div class="tres">{#each [['ligero', 'Ultra ligero', '720p, 30 fps'], ['equilibrado', 'Equilibrado', '1080p, 60 fps'], ['alto', 'Alto rendimiento', '1080p, 60 fps, más calidad']] as [k, n, s]}<button aria-pressed={d.salida.ritmo === k} onclick={() => ritmo(k)}><b>{t(n)}</b><small>{t(s)}</small></button>{/each}</div></div>
-        <label class="campo">{t('Bitrate de video (kbps)')}<input type="number" min="500" max="80000" step="500" value={d.salida.bitrate} onchange={(e) => ajuste((x) => (x.salida.bitrate = Math.max(500, +e.target.value || 6000)))} /></label>
-        <label class="campo">{t('Códec')}<select value={d.salida.codec} onchange={(e) => ajuste((x) => Object.assign(x.salida, { codec: e.target.value, codificador: 'auto' }))}><option value="h264">{t('H.264 (sirve en todas las plataformas)')}</option><option value="hevc">HEVC</option><option value="av1">AV1</option></select></label>
-        {#if d.salida.codec !== 'h264'}<div class="fila"><p class="tenue crece">{t('Recomendado: H.264. Con otro códec, la app comprime el video otra vez para Kick, Twitch, TikTok y Facebook, y gasta más.')}</p><button onclick={usarH264}>{t('Usar H.264 en todo')}</button></div>{/if}
-        <label class="campo">{t('Codificador')}<select value={d.salida.codificador} onchange={(e) => ajuste((x) => (x.salida.codificador = e.target.value))}><option value="auto">{t('Automático: el que menos gasta en tu equipo')}</option>{#each cods as c}<option value={c.tipo}>{c.nombre}{c.grafica ? '' : ` (${t('usa el procesador')})`}</option>{/each}</select></label>
-        <label class="campo">{t('Prioridad')}<select value={d.salida.calidad} onchange={(e) => ajuste((x) => Object.assign(x.salida, { calidad: e.target.value, ritmo: '' }))}><option value="minimo">{t('Gastar lo mínimo')}</option><option value="equilibrado">{t('Equilibrado')}</option><option value="maxima">{t('Máxima calidad')}</option></select></label>
-        <label class="campo">{t('Sonido (kbps)')}<select value={d.salida.audio} onchange={(e) => ajuste((x) => (x.salida.audio = +e.target.value))}>{#each [96, 128, 160, 192, 256, 320] as k}<option value={k}>{k}</option>{/each}</select></label>
-        <label class="campo">{t('Retraso de la transmisión (segundos)')}<input type="number" min="0" max={RETRASO_MAX} value={d.salida.retraso} onchange={(e) => ajuste((x) => (x.salida.retraso = Math.min(RETRASO_MAX, Math.max(0, Math.round(+e.target.value) || 0))))} /></label>
-        <div class="fila">{#each [0, 30, 60, 120, 300] as s}<button aria-pressed={d.salida.retraso === s} onclick={() => ajuste((x) => (x.salida.retraso = s))}>{s === 0 ? t('Sin retraso') : s < 60 ? `${s} s` : `${s / 60} min`}</button>{/each}</div>
-        {#if d.salida.retraso}<p class="tenue">{t('El público ve tu juego {0} después. La calidad no cambia. Si se corta internet, el retraso no se acorta.', minutos(d.salida.retraso))}{memoria ? ` ${t('Usa cerca de {0} MB de RAM con tus destinos encendidos.', memoria)}` : ''}{espacio.disco ? ` ${t('Otros {0} MB van a un archivo temporal que se borra solo.', Math.round(espacio.disco))}` : ''}</p>{/if}
-        {#if d.salida.codificador !== 'auto'}
-          <details><summary>{t('Opciones avanzadas de {0}', cods.find((c) => c.tipo === d.salida.codificador)?.nombre ?? '')}</summary><div class="avanzado"><Formulario pedir={{ codificador: true, tipo: d.salida.codificador, ajustes: { bitrate: d.salida.bitrate, ...(d.salida.avanzado[d.salida.codificador] ?? {}) } }} guardar={(k, v) => ajuste((x) => ((x.salida.avanzado[x.salida.codificador] ??= {})[k] = v))} />
-            <button onclick={() => ajuste((x) => delete x.salida.avanzado[x.salida.codificador])}>{t('Volver a las de fábrica')}</button></div></details>
-        {/if}
-      </fieldset>
+      <AjustesSalida />
     {:else if app.pagina === 'video'}
       <h2>{t('Video y lienzos')}</h2>
       <fieldset disabled={marcha}>
@@ -224,6 +185,5 @@
   .lienzo { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); } .lienzo input[type='number'] { width: 92px; flex: none; }
   h3 { margin-top: 8px; } .dentro { padding-left: 23px; }
   .atajo { display: grid; grid-template-columns: 1fr 220px; align-items: center; gap: 12px; }
-  .avanzado { display: grid; gap: 10px; padding: 10px 0; } summary { cursor: pointer; }
   .registro { font-family: ui-monospace, Consolas, monospace; font-size: 11px; user-select: text; } .ancho { justify-self: start; }
 </style>

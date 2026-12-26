@@ -236,6 +236,7 @@ void run_audio();
 void stop_audio();
 void set_monitor(const Str &name, const Str &device);
 json monitor_devices();
+json fonts();
 void mix_scenes(uint64_t now);
 void apply_audio(const Str &id, Source &s, const json &d, bool wanted);
 void read_meters(const std::function<void(const Str &, float)> &f);

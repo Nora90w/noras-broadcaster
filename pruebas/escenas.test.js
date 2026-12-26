@@ -26,3 +26,31 @@ test('quita las alertas propias de antes y no toca lo demás', () => {
   assert.deepEqual(d.macros[0].pasos, [{ hace: 'foto' }]); assert.deepEqual(d.chat.comandos.map((k) => k.palabra), ['!b'])
   assert.equal(sinAlertas(d), false); assert.equal(sinAlertas({}), false)
 })
+test('cualquier resolución y fps: lo que hay en las escenas se acomoda', async () => {
+  const { medirLienzo, fraccion, comoReloj } = await import('../src/nucleo/documento.js')
+  const l = { id: 'h', w: 1920, h: 1080 }, i = { x: 960, y: 540, w: 960, h: 540 }, x = { escenas: [{ lienzo: 'h', elementos: [i] }] }
+  medirLienzo(x, l, 0, 1000, 562)
+  assert.deepEqual([l.w, l.h, i.x, i.y, i.w, i.h], [1000, 562, 500, 281, 500, 281])
+  assert.deepEqual([fraccion(59.94), fraccion(60), fraccion(75), fraccion(5000)], [[60000, 1001], [60, 1], [75, 1], [1000, 1]])
+  assert.deepEqual([comoReloj(300000), comoReloj(3900000), comoReloj(1)], ['05:00', '01:05:00', '00:01'])
+})
+test('un estilo de texto cambia el aspecto y respeta lo escrito', async () => {
+  const { estilos, conEstilo, conMovimiento, textoNuevo } = await import('../src/nucleo/documento.js')
+  const de = (id) => estilos('windows').find((e) => e.id === id)
+  const a = textoNuevo('windows', 'Hola', de('neon')), b = conEstilo('windows', a, de('degradado'))
+  assert.ok(a.glow > 0 && !b.glow && b.gradient)
+  assert.equal(b.text, 'Hola'); assert.deepEqual(b.font, a.font)
+  assert.ok(!estilos('linux').some((e) => e.id === 'vertical'))
+  const f = { id: 'a', filtros: [] }
+  conMovimiento(f, de('movimiento'), 1920, 'x'); assert.equal(f.filtros[0].ajustes.speed_x, 120)
+  conMovimiento(f, de('normal'), 1920, 'x'); assert.equal(f.filtros.length, 0)
+})
+test('el fondo verde de fábrica se quita una sola vez, y el elegido a mano no cambia', async () => {
+  const { sinVerde } = await import('../src/nucleo/documento.js')
+  const w = (clase, fondo, opacidad) => ({ ajustes: { clase, fondo, opacidad } })
+  const d = { fuentes: [w('reloj', '#0e2316', 0.9), w('encuesta', '#0e2316', 0.9), w('reloj', '#ff0000', 0.9), w('reloj', '#0e2316', 0.5), {}] }
+  assert.ok(sinVerde(d))
+  assert.deepEqual(d.fuentes.slice(0, 4).map((f) => [f.ajustes.fondo, f.ajustes.opacidad]), [['#111111', 0], ['#111111', 0.9], ['#ff0000', 0.9], ['#0e2316', 0.5]])
+  d.fuentes[0] = w('reloj', '#0e2316', 0.9)
+  assert.ok(!sinVerde(d)); assert.equal(d.fuentes[0].ajustes.fondo, '#0e2316')
+})

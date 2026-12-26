@@ -1,6 +1,6 @@
 // Lo que se puede hacer con escenas y fuentes. Lo usan los paneles, la vista previa y los menús.
 import { app, cambio, ajuste, avisar, motor, uid, lienzoActual, escenaVista, escenasDe, escenaDe, fuente, irA, nombreDe } from './estado.svelte.js'
-import { elemento, texto, chatLibre, seVe, sinEscena } from './documento.js'
+import { elemento, texto, chatLibre, seVe, sinEscena, estilos, textoNuevo, conEstilo, conMovimiento } from './documento.js'
 import { colocarObs } from './obs.js'
 import { WIDGETS } from './widgets.js'
 import { t } from './idioma.svelte.js'
@@ -54,6 +54,17 @@ export async function agregarFuente(tipo, ajustes = {}, nombre = '', mas = {}) {
   app.panel = { clase: 'propiedades', fuente: id }
   if (tipo === 'monitor_capture') vigilar(id)
   return id
+}
+/** Agrega un texto con uno de los estilos de `estilos.json`. */
+export async function agregarTexto(e) {
+  const tipo = app.tipos.fuentes.find((x) => x.tipo.startsWith('text_')).tipo, w = lienzoActual().w
+  const id = await agregarFuente(tipo, textoNuevo(app.sistema, t('Escribe aquí'), e), e.id === 'normal' ? t('Texto') : `${t('Texto')} (${t(e.nombre).toLowerCase()})`)
+  if (e.corre) ajuste(() => conMovimiento(fuente(id), e, w, t('En movimiento')))
+}
+/** Cambia el aspecto de un texto que ya está puesto. Lo que dice y su letra se quedan. */
+export function estiloDeTexto(id, cual) {
+  const e = estilos(app.sistema).find((x) => x.id === cual), w = lienzoActual().w
+  if (e) cambio(() => { const f = fuente(id); f.ajustes = conEstilo(app.sistema, f.ajustes, e); conMovimiento(f, e, w, t('En movimiento')) })
 }
 export function usarFuente(id) {
   const l = lienzoActual(), s = app.tamanos[id], w = Math.min(l.w * 0.5, s?.w || l.w * 0.5), h = s?.w ? (w * s.h) / s.w : l.h * 0.5
@@ -257,7 +268,7 @@ export function menuAgregar() {
   const ya = app.doc.fuentes.filter((f) => !f.global)
   const escenas = escenasDe(app.lienzo).filter((e) => e.id !== esc.id)
   menu([
-    ...grupos.flatMap(([n, l], i) => [i ? '-' : null, ...l.map((x) => ({ text: x.nombre, f: () => agregarFuente(x.tipo).catch((e) => avisar(e, true)) }))]),
+    ...grupos.flatMap(([n, l], i) => [i ? '-' : null, ...l.map((x) => (x.tipo.startsWith('text_') ? { text: t('Texto'), items: estilos(app.sistema).map((e) => ({ text: t(e.nombre), f: () => agregarTexto(e).catch((x) => avisar(x, true)) })) } : { text: x.nombre, f: () => agregarFuente(x.tipo).catch((e) => avisar(e, true)) }))]),
     '-', { text: t('Enlace del navegador'), f: () => agregarWeb('enlace') },
     { text: t('Widgets'), items: Object.entries(WIDGETS).filter(([k]) => k !== 'enlace').map(([k, w]) => ({ text: t(w.nombre), f: () => agregarWeb(k) })) },
     otros.length && { text: t('Más'), items: otros.map((x) => ({ text: x.nombre, f: () => agregarFuente(x.tipo).catch((e) => avisar(e, true)) })) },

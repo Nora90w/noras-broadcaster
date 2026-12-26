@@ -12,7 +12,7 @@
   const conectado = $derived(app.doc.chat.canales.some((c) => c.on && c.nombre) || app.doc.fuentes.some((f) => f.tipo === 'web'))
   function encuesta(e) { e.preventDefault(); const l = opciones.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 10); if (l.length > 1 && pregunta.trim()) { centro('encuesta', { pregunta: pregunta.trim(), opciones: l, segundos: minutos * 60 }); app.creando = '' } }
   function sorteo(e) { e.preventDefault(); if (palabra.trim()) { centro('sorteo', { palabra: palabra.trim(), premio: premio.trim() }); app.creando = '' } }
-  const TEXTO = { sub: 'se suscribió', regalo: 'regaló 5 suscripciones', bits: 'envió 100 bits', raid: 'llegó con 20 personas', miembro: 'es miembro del canal', superchat: 'envió $5' }
+  const TEXTO = { sub: 'se suscribió', regalo: 'regaló 5 suscripciones', bits: 'envió 100 bits', raid: 'llegó con 20 personas', miembro: 'es miembro del canal', superchat: 'envió $5', kicks: 'envió 100 Kicks', moneda: 'regaló 1 × Rose' }
   const simular = () => menu([...Object.entries(POR_SITIO).map(([s, l]) => ({ text: s, items: l.map((k) => ({ text: t(EVENTOS[k]), f: () => emit('simular', { clase: k, user: 'Nora', texto: TEXTO[k], monto: ['regalo', 'superchat'].includes(k) ? 5 : 100, from: s }) })) })), '-', { text: t('Mensaje de chat'), f: () => emit('simular', { user: 'Nora', text: t('Hola, esto es una prueba'), from: 'Twitch', role: '' }) }])
 </script>
 
@@ -30,7 +30,7 @@
     <section><b>{s.sorteo.premio || t('Sorteo')}</b>{#if s.sorteo.ganador}<p>{t('Ganó {0}', s.sorteo.ganador.user)} <span class="tenue">{s.sorteo.ganador.from}</span></p>{:else}<p class="tenue">{t('Escriben {0}. Participan {1}.', s.sorteo.palabra, s.sorteo.gente)}</p>{/if}
       <div class="fila"><button class="principal" disabled={!s.sorteo.gente} onclick={() => centro('sortear')}>{s.sorteo.ganador ? t('Sortear otra vez') : t('Sortear')}</button><button onclick={() => centro('quitarSorteo')}>{t('Quitar')}</button></div></section>
   {/if}
-  {#each app.sucesos as e (e.id)}<p class="suceso">{#if e.from}<span class="tenue">{e.from}</span> {/if}<b>{e.user}</b> {e.texto}{#if e.prueba} <span class="tenue">{t('prueba')}</span>{/if}</p>{:else}{#if !app.creando && !s.encuesta && !s.sorteo}<p class="tenue vacio">{t('Aquí ves suscripciones, bits, raids y Super Chat apenas llegan.')}</p>{/if}{/each}
+  {#each app.sucesos as e (e.id)}<p class="suceso">{#if e.from}<span class="tenue">{e.from}</span> {/if}<b>{e.user}</b> {e.texto}{#if e.prueba} <span class="tenue">{t('prueba')}</span>{/if}</p>{:else}{#if !app.creando && !s.encuesta && !s.sorteo}<p class="tenue vacio">{t('Aquí ves suscripciones, bits, Kicks, regalos, raids y Super Chat apenas llegan.')}</p>{/if}{/each}
 </div>
 <div class="pie">
   <button disabled={!conectado} onclick={() => (app.creando = 'encuesta')}>{t('Encuesta')}</button><button disabled={!conectado} onclick={() => (app.creando = 'sorteo')}>{t('Sorteo')}</button><button disabled={!conectado} title={conectado ? '' : t('Primero conecta un chat o agrega un widget.')} onclick={simular}>{t('Probar evento')}</button>

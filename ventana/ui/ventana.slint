@@ -113,7 +113,7 @@ component Entrada inherits Rectangle {
         single-line: !largo; wrap: largo ? word-wrap : no-wrap; enabled: !no; input-type: clave ? InputType.password : InputType.text; accessible-label: ayuda;
         edited => { if viva { puesto = self.text; root.cambia(self.text); } }
         accepted => { root.guardar(); root.acepta(); }
-        changed has-focus => { if !self.has-focus { root.guardar(); } }
+        changed has-focus => { if !self.has-focus { root.guardar(); if viva && !largo { self.text = valor; puesto = valor; } } }
         key-pressed(e) => { if e.text == Key.Escape { self.text = valor; puesto = valor; self.clear-focus(); root.escapa(); return accept; } return reject; }
     }
 }
@@ -166,6 +166,10 @@ component Celda inherits Rectangle {
         if c.clase == "grupo": T { text: c.texto; font-weight: 600; color: C.claro; min-height: 34px; vertical-alignment: bottom; }
         if c.clase == "rotulo": T { text: c.texto; color: C.tenue; font-size: 12px; min-height: 18px; wrap: word-wrap; }
         if c.clase == "nota" || c.clase == "aviso": T { text: c.texto; wrap: word-wrap; color: c.clase == "aviso" ? C.aviso : C.tenue; font-size: 12.5px; }
+        if c.clase == "estado": T { text: c.texto; wrap: word-wrap; color: c.si ? C.claro : C.aviso; min-height: 20px; }
+        // La cuenta de prueba: el tiempo en grande y, debajo, lo último que sumó o restó.
+        if c.clase == "marca": Rectangle { height: 92px; border-radius: 8px; background: C.hondo; border-width: 1px; border-color: C.linea; accessible-role: text; accessible-label: c.texto + " " + c.valor;
+            VerticalLayout { padding: 8px; alignment: center; T { text: c.texto; font-size: 38px; font-weight: 700; horizontal-alignment: center; } T { text: c.valor; color: c.si ? C.claro : c.no ? C.tenue : C.aviso; font-weight: 600; horizontal-alignment: center; } } }
         if c.clase == "nombre": Rectangle { height: 26px; border-radius: 6px; background: tn.has-hover ? C.alza : transparent; HorizontalLayout { padding-left: 4px; spacing: 5px; VerticalLayout { alignment: center; Dibujo { width: 12px; n: c.si ? "abajo" : "derecha"; stroke: C.tenue; } } T { text: c.texto; } } tn := TouchArea { clicked => { root.va(""); } } }
         if c.clase == "opcion": Rectangle { height: op.preferred-height; border-radius: 8px; background: C.alza; border-width: c.si || to.has-hover ? 1px : 0px; border-color: C.verde; accessible-role: button; accessible-label: c.texto;
             op := VerticalLayout { padding: 9px; spacing: 3px; T { text: c.texto; font-weight: 600; color: c.si ? C.claro : C.texto; wrap: word-wrap; } if c.ayuda != "": T { text: c.ayuda; font-size: 12px; color: C.tenue; wrap: word-wrap; } } to := TouchArea { enabled: !c.no; clicked => { root.va(""); } } }

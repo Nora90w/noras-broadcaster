@@ -1,5 +1,5 @@
 // Estado compartido de la ventana. El documento (escenas, fuentes, destinos…) vive aquí y se copia al motor.
-import { migrar, nuevo, completar, sinAlertas, alAire, capturaDoble, CHATS } from './documento.js'
+import { migrar, nuevo, completar, sinAlertas, sinVerde, alAire, capturaDoble, CHATS, MARCHA } from './documento.js'
 import { t, deFuera, nombres, idioma } from './idioma.svelte.js'
 const { invoke } = window.__TAURI__.core
 const { listen, emit } = window.__TAURI__.event
@@ -8,8 +8,8 @@ export const app = $state({
   doc: null, tipos: {}, listo: false, caido: '', salidas: {}, fallos: {}, cortes: {}, datos: {}, equipo: {}, tamanos: {}, claves: [], convirtiendo: [],
   avisos: [], sistema: '', version: '',
   mensajes: [], sucesos: [], social: { conexiones: {}, voces: [] },
-  guardados: { perfil: {}, coleccion: {} }, pregunta: null, nueva: null, temporizador: 0, completa: false,
-  lienzo: 'h', previa: {}, elegidos: [], panel: null, creando: '', pagina: null, tapada: 0, deshacer: 0, rehacer: 0, eligiendo: false, nombrando: null,
+  guardados: { perfil: {}, coleccion: {} }, pregunta: null, nueva: null, bajando: null, temporizador: 0, completa: false,
+  lienzo: 'h', previa: {}, elegidos: [], panel: null, creando: '', pagina: null, tapada: 0, deshacer: 0, rehacer: 0, eligiendo: false, nombrando: null, borrador: null,
 })
 export const uid = () => Math.random().toString(36).slice(2, 9)
 /** Lo que llega muchas veces por segundo no pasa por Svelte: cada quien lo dibuja directo. */
@@ -121,12 +121,12 @@ export async function abrir() {
     doc = (d.anterior && migrar(d.anterior, d)) || nuevo(d)
     if (doc.interfaz?.idioma) { await idioma(doc.interfaz.idioma); for (const x of [doc.fuentes, doc.escenas, doc.lienzos].flat()) x.nombre = t(x.nombre) }
   }
-  const antiguas = sinAlertas(doc)
+  const antiguas = sinAlertas(doc), verdes = sinVerde(doc)
   completar(doc, d)
   app.doc = doc
   app.lienzo = doc.lienzos.find((l) => l.id === doc.interfaz.lienzo && l.on !== false)?.id ?? doc.lienzos[0].id
   app.listo = d.resumen.listo
-  if (primera || antiguas) enviar()
+  if (primera || antiguas || verdes) enviar()
   if (antiguas) avisar(t('Se quitaron las alertas y metas de la app. Ahora se ponen con el enlace de tu servicio: en Fuentes, +, Enlace del navegador.'))
   centro('estado')
 }
@@ -148,6 +148,8 @@ function recibirTipos(x) {
   app.tipos = { ...x, fuentes: [...x.fuentes.filter((f) => f.tipo !== 'nora_web'), { tipo: 'web', nombre: 'Web', imagen: true }] }
 }
 
+// Solo la marcha de los relojes: así una donación no borra lo que se está editando.
+listen('reloj', (e) => { for (const f of app.doc?.fuentes ?? []) { const m = e.payload[f.id]; if (m) { for (const k of MARCHA) delete f.ajustes[k]; Object.assign(f.ajustes, m) } } })
 listen('doc', (e) => { if (app.doc) app.doc = e.payload })
 listen('motor', ({ payload: v }) => {
   switch (v.ev) {

@@ -28,6 +28,8 @@ pub struct Celda {
     pub h: Option<H>,
     /// Lista desplegable: valor y nombre.
     pub de: Vec<(String, String)>,
+    /// Una lista con las letras instaladas. Son cientos: se arma al abrirla.
+    pub letras: bool,
 }
 #[derive(Default, Clone)]
 pub struct Linea {
@@ -106,12 +108,19 @@ pub fn numero(v: f64, min: f64, max: f64, base: f64, f: impl Fn(&mut App, f64) +
     let s = if v == 0.0 && base == 0.0 && min == 0.0 { String::new() } else { como_num(v) };
     c("entrada").v(s).ancho(92.0).h(move |a, s| f(a, de_num(s).unwrap_or(base).clamp(min, max)))
 }
+/// Un número que se toma mientras se escribe: así, el botón que se pulsa justo después ya lo tiene en cuenta. Los límites se aplican al usarlo.
+pub fn cifra(v: f64, f: impl Fn(&mut App, f64) + 'static) -> Celda {
+    viva(if v == 0.0 { String::new() } else { como_num(v) }, move |a, s| if let Some(x) = de_num(if s.trim().is_empty() { "0" } else { s }).filter(|x| *x >= 0.0) { f(a, x) }).ancho(76.0)
+}
 pub fn barra(v: f64, min: f64, max: f64, paso: f64, f: impl Fn(&mut App, f64) + 'static) -> Celda {
     Celda { num: v, min, max, paso, ..c("barra") }.h(move |a, s| if let Some(x) = de_num(s) { f(a, x) })
 }
 pub fn desplegable(actual: &str, de: Vec<(String, String)>, f: impl Fn(&mut App, &str) + 'static) -> Celda {
     let n = de.iter().find(|(v, _)| v == actual).map_or_else(|| if actual.is_empty() { t("Elige una opción") } else { t("No disponible ahora") }, |x| x.1.clone());
     Celda { de, ..c("lista").t(n).v(actual).h(f) }
+}
+pub fn letras(actual: &str, f: impl Fn(&mut App, &str) + 'static) -> Celda {
+    Celda { letras: true, ..c("lista").t(actual).v(actual).h(f) }
 }
 /// Opciones fijas, con el nombre en español.
 pub fn fijas(l: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -200,6 +209,10 @@ pub fn tocar(a: &mut App, zona: &str, donde: &str, valor: &str, en: (i32, i32)) 
     let Some(x) = a.formas.zonas.get(zona).and_then(|l| l.get(i)).and_then(|l| l.celdas.get(j)).cloned() else { return };
     let Some(h) = x.h.filter(|_| !x.no) else { return };
     match x.clase {
+        "lista" if x.letras => menus::abrir(a.tipos.l("letras").iter().filter_map(Value::as_str).map(|n| {
+            let (h, v) = (h.clone(), n.to_string());
+            opcion(n, move |a| h(a, &v)).marca(n == x.valor)
+        }).collect::<Vec<Item>>(), en),
         "lista" => menus::abrir(x.de.into_iter().map(|(v, n)| {
             let (h, es) = (h.clone(), v == x.valor);
             opcion(n, move |a| h(a, &v)).marca(es)
@@ -377,8 +390,9 @@ pub fn campo(f: &mut Forma, x: &Value, valores: &Value, poner: &Guarda, pulsar: 
                     let con_ = move |k: &'static str, pon: Rc<dyn Fn(&mut App, Value)>, v: Value| move |a: &mut App, x: Value| { let mut n = v.clone(); n[k] = x; if k == "flags" { n["style"] = if n["flags"].as_u64().unwrap_or(0) & 1 == 1 { "Bold" } else { "Regular" }.into(); } pon(a, n) };
                     let pon: Rc<dyn Fn(&mut App, Value)> = Rc::new(pon);
                     let (cara, tam, neg) = (con_("face", pon.clone(), v.clone()), con_("size", pon.clone(), v.clone()), con_("flags", pon, v.clone()));
-                    vec![entrada(v.s("face"), move |a, s| cara(a, s.into())), numero(v["size"].as_f64().unwrap_or(64.0), 6.0, 600.0, 64.0, move |a, x| tam(a, num(x.round()))).ancho(60.0), c("boton").t(t("Negrita")).si(flags & 1 == 1).ancho(78.0).al(move |a| neg(a, json!(flags ^ 1)))]
+                    vec![letras(v.s("face"), move |a, s| cara(a, s.into())), numero(v["size"].as_f64().unwrap_or(64.0), 6.0, 600.0, 64.0, move |a, x| tam(a, num(x.round()))).ancho(60.0), c("boton").t(t("Negrita")).si(flags & 1 == 1).ancho(78.0).al(move |a| neg(a, json!(flags ^ 1)))]
                 }
+                _ if x["clave"] == "letra" => vec![letras(v.as_str().unwrap_or(""), move |a, s| pon(a, s.into()))],
                 _ if x["modo"] == "largo" => vec![Celda { clase: "largo", ..viva(v.as_str().unwrap_or(""), move |a, s| pon(a, s.into())) }],
                 _ => vec![viva(v.as_str().unwrap_or(""), move |a, s| pon(a, s.into())).si(x["modo"] == "secreto")],
             };
@@ -424,8 +438,11 @@ pub fn edicion(a: &mut App) -> Forma {
         ("propiedades", Some(s), _) if s["tipo"] == "web" => web(a, &mut f, s),
         ("propiedades", Some(s), _) => {
             let id = p.id.clone();
+            if s.s("tipo").starts_with("text_") {
+                estilo(a, &mut f, s);
+            }
             formulario(a, &mut f, json!({ "fuente": s["id"] }), Rc::new(move |a, k, v| a.a_fuente(&format!("{k}{id}"), &id, |f| f["ajustes"][k] = v)));
-            if a.info(s.s("tipo")).si("imagen") {
+            if a.info(s.s("tipo")).si("imagen") && !s.s("tipo").starts_with("text_") {
                 viveza(&mut f, s);
             }
         }
@@ -484,22 +501,29 @@ fn web(a: &mut App, f: &mut Forma, s: &Value) {
         for o in x["de"].as_array_mut().into_iter().flatten() {
             o["nombre"] = t(o.s("nombre")).into();
         }
-        campo(f, &x, aj, &poner, None);
+        // Sin fondo, su color y su opacidad no hacen nada.
+        if x["clave"] == "fondo" {
+            let p = poner.clone();
+            f.check("Con fondo", aj.n("opacidad") > 0.0, move |a, v| p(a, "opacidad", json!(if v { 0.9 } else { 0.0 })));
+        }
+        if matches!(x.s("clave"), "fondo" | "opacidad") && aj.n("opacidad") <= 0.0 {
+            continue;
+        }
+        // El texto del final solo existe en la cuenta atrás.
+        let reloj = aj["clase"] == "reloj";
+        if !(reloj && x["clave"] == "fin" && aj["modo"] != "atras") {
+            campo(f, &x, aj, &poner, None);
+        }
+        if reloj && aj["modo"] != "hora" && x["clave"] == "modo" {
+            marcha(f, aj, &id, &poner);
+            // Arriba, para que la vista previa se vea sin bajar al elegir sumar o restar.
+            if aj["modo"] == "atras" {
+                donaciones(a, f, aj, &id, &poner);
+                f.grupo("Aspecto");
+            }
+        }
     }
     match aj.s("clase") {
-        "reloj" if aj["modo"] != "hora" => {
-            let (p, atras) = (poner.clone(), aj["modo"] == "atras");
-            let m = a.ajustes.minutos.max(1.0);
-            let mut l = vec![];
-            if atras {
-                l.extend([numero(m, 1.0, 600.0, 5.0, |a, x| a.ajustes.minutos = x), txt(t("minutos"))]);
-            }
-            l.push(principal("Empezar", move |a| {
-                let n = crate::estado::ahora_ms();
-                if atras { p(a, "hasta", json!(n + (a.ajustes.minutos.max(1.0) * 60000.0) as i64)) } else { p(a, "desde", json!(n)) }
-            }));
-            f.fila(l);
-        }
         "chat" => {
             let de = if aj.s("de").is_empty() { "Twitch" } else { aj.s("de") }.to_string();
             f.fila(vec![boton("Probar", move |a| a.emitir("simular", json!({ "user": "Nora", "text": t("Así se ve un mensaje"), "from": de, "role": "" })))]);
@@ -512,6 +536,116 @@ fn web(a: &mut App, f: &mut Forma, s: &Value) {
     }
     if !m.nota.is_empty() {
         f.nota(m.nota);
+    }
+}
+/// Cuánto dura la cuenta atrás y los botones para moverla. El cronómetro usa los mismos, sin el tiempo.
+fn marcha(f: &mut Forma, aj: &Value, id: &str, poner: &Guarda) {
+    let atras = aj["modo"] == "atras";
+    let dura = aj["dura"].as_f64().unwrap_or(300.0);
+    let faltan = aj["hasta"].as_f64().map(|h| h - crate::estado::ahora_ms() as f64);
+    let corre = if atras { faltan.is_some_and(|x| x > 0.0) } else { aj["desde"].is_number() };
+    if atras {
+        let (m, s) = ((dura / 60.0).floor(), dura % 60.0);
+        let (p, q) = (poner.clone(), poner.clone());
+        f.campos("Tiempo de la cuenta", vec![cifra(m, move |a, v| p(a, "dura", num(v.floor().min(5999.0) * 60.0 + s))).ayuda("0"), tenue("min").ancho(26.0), cifra(s, move |a, v| q(a, "dura", num(m * 60.0 + v.floor().min(59.0)))).ayuda("0"), tenue("s").ancho(12.0)]);
+        f.fila([5., 10., 30., 60.].iter().map(|m| { let (p, m) = (poner.clone(), *m); c("boton").t(if m < 60. { format!("{m} min") } else { "1 h".into() }).si(dura == m * 60.).al(move |a| p(a, "dura", num(m * 60.))) }).collect());
+    }
+    let hace = |que: &'static str, seg: f64| { let id = id.to_string(); move |a: &mut App| a.accion("reloj", json!({ "id": id, "hace": que, "seg": seg })) };
+    let quieto = if atras { aj["quedan"].is_null() && aj["hasta"].is_null() } else { aj["van"].is_null() && aj["desde"].is_null() };
+    f.fila(vec![if corre { boton("Pausar", hace("pausar", 0.0)) } else { principal(if quieto || faltan.is_some() { "Empezar" } else { "Seguir" }, hace("empezar", 0.0)) }, boton("Reiniciar", hace("reiniciar", 0.0)).no(quieto)]);
+    if atras {
+        f.fila([(-300., "− 5 min"), (-60., "− 1 min"), (60., "+ 1 min"), (300., "+ 5 min")].map(|(s, n)| c("boton").t(n).al(hace("mover", s))).to_vec());
+        if corre {
+            f.nota("Está corriendo. Si cambias el tiempo, pulsa Reiniciar para usarlo.");
+        } else if quieto {
+            f.nota("Se ve quieta con su tiempo hasta que pulses Empezar.");
+        }
+    }
+}
+/// La donación de la prueba. Hasta que elijan otra, una de su propio canal que se note al sumar.
+fn de_prueba(a: &App) -> usize {
+    let puestos = canales_activos(&a.doc);
+    a.ajustes.donacion.unwrap_or_else(|| {
+        let mio = |n: &str| DONACIONES.iter().position(|x| x.1 == n && puestos.contains(&x.0));
+        mio("Dona (30 monedas)").or(mio("100 Kicks")).or(mio("Suscripción")).or(mio("Miembro")).unwrap_or(3)
+    }).min(DONACIONES.len() - 1)
+}
+/// Suma o resta una donación de mentira en la vista previa. La cuenta de verdad no se mueve.
+fn probar(a: &mut App, id: &str, donar: Value, dura: f64) {
+    let x = DONACIONES[de_prueba(a)];
+    a.pedir("accion", json!({ "nombre": "reloj", "datos": { "id": id, "hace": "probar", "donar": donar, "clase": x.2, "monto": x.3 } }), move |a, r| match r {
+        Ok(ms) => {
+            let ms = ms.as_f64().unwrap_or(0.0);
+            a.ajustes.probado = Some((a.ajustes.probado.unwrap_or(dura) + ms).clamp(0.0, 359_999_000.0));
+            a.ajustes.sube = ms > 0.0;
+            a.ajustes.paso = if ms == 0.0 { t("No cambia nada: vale 0 segundos.") } else { format!("{} · {}: {}", x.0, t(x.1), con_signo(ms)) };
+        }
+        Err(e) => a.avisar(e, true),
+    });
+}
+fn con_signo(ms: f64) -> String {
+    format!("{} {}", if ms < 0.0 { "−" } else { "+" }, reloj(ms.abs()))
+}
+/// Qué hacen las donaciones con la cuenta atrás, una prueba que no toca la de verdad y si los canales están conectados.
+fn donaciones(a: &mut App, f: &mut Forma, aj: &Value, id: &str, poner: &Guarda) {
+    let (p, donar, quien) = (poner.clone(), aj["donar"].as_str().unwrap_or("no"), id.to_string());
+    // La prueba parte del tiempo que eligió la persona.
+    let dura = aj["dura"].as_f64().unwrap_or(300.0) * 1000.0;
+    f.grupo("Donaciones");
+    f.tres("Cuando te donan, la cuenta", donar, vec![("no", t("No cambia"), String::new()), ("sumar", t("Suma tiempo"), String::new()), ("restar", t("Resta tiempo"), String::new())], move |a, k| {
+        p(a, "donar", k.into());
+        (a.ajustes.probado, a.ajustes.paso) = (None, String::new());
+        // Al elegir se ve de inmediato lo que hace.
+        if k != "no" {
+            probar(a, &quien, k.into(), dura);
+        }
+    });
+    if donar == "no" {
+        return;
+    }
+    let marca = a.ajustes.probado.unwrap_or(dura);
+    let paso = if a.ajustes.paso.is_empty() { t("Elige una donación y pruébala.") } else { a.ajustes.paso.clone() };
+    f.campo("Vista previa de prueba", c("marca").t(if marca > 0.0 { reloj(marca) } else { t(aj.s("fin")) }).v(paso).si(a.ajustes.sube && !a.ajustes.paso.is_empty()).no(a.ajustes.paso.is_empty()));
+    let nombre = |x: &(&str, &str, &str, f64)| format!("{} · {}", x.0, t(x.1));
+    f.fila(vec![desplegable(&de_prueba(a).to_string(), DONACIONES.iter().enumerate().map(|(i, x)| (i.to_string(), nombre(x))).collect(), |a, v| a.ajustes.donacion = v.parse().ok())]);
+    let (id, d) = (id.to_string(), aj["donar"].clone());
+    f.fila(vec![principal("Probar donación", move |a| probar(a, &id, d.clone(), dura)), boton(&tf("Volver a {0}", &[&reloj(dura)]), |a| {
+        a.ajustes.probado = None;
+        a.ajustes.paso.clear();
+    })]);
+    f.nota("Tu cuenta de verdad no se mueve. Si no estás transmitiendo ni grabando, la prueba también se ve un momento en tu escena.");
+
+    f.grupo("Conexión con tus canales");
+    let puestos = canales_activos(&a.doc);
+    for (s, n) in CHATS.iter().map(|x| (x.0, x.1)) {
+        let e = a.social["conexiones"].s(s);
+        if puestos.contains(&n) {
+            f.fila(vec![c("estado").t(format!("{} {n} · {}", if e == "Conectado" { "●" } else { "○" }, t(if e.is_empty() { "Conectando" } else { e }))).si(e == "Conectado")]);
+        } else if matches!(n, "TikTok" | "Kick") {
+            f.fila(vec![c("tenue").t(format!("○ {n} · {}", t("Sin canal puesto")))]);
+        }
+    }
+    if ["TikTok", "Kick"].iter().any(|n| !puestos.contains(n)) {
+        f.fila(vec![boton("Poner mi canal", |a| a.pagina = "chat".into())]);
+    }
+    let u = &aj["ultima"];
+    f.nota(if u["ms"].is_number() { format!("{} {} · {} {}: {}", t("Última donación:"), u.s("from"), u.s("user"), u.s("texto"), con_signo(u.n("ms"))) } else { t("Todavía no llega ninguna donación de verdad.") });
+
+    f.grupo("Cuánto vale cada una").nota("Segundos que vale cada una. Con 0 no cambia nada.");
+    for (k, n, base) in VALEN {
+        let p = poner.clone();
+        f.fila(vec![txt(t(n)), cifra(aj[k].as_f64().unwrap_or(base), move |a, v| p(a, k, num(v.min(86400.0)))).ayuda("0"), tenue("s").ancho(12.0)]);
+    }
+}
+/// Cambiar el estilo de un texto y, si se mueve, a qué velocidad.
+fn estilo(a: &App, f: &mut Forma, s: &Value) {
+    let id = s.s("id").to_string();
+    let l = estilos(a.windows()).filter(|e| !e.si("nuevo")).map(|e| (e.s("id").into(), t(e.s("nombre")))).collect();
+    let q = id.clone();
+    f.campo("Estilo", desplegable("", l, move |a, k| a.estilo_de_texto(&q, k)).t(t("Cambiar el estilo")));
+    let mid = format!("mov-{id}");
+    if let Some(x) = por_id(s.l("filtros"), &mid).filter(|x| x.on()) {
+        f.campo("Velocidad del movimiento", barra(x["ajustes"].n("speed_x"), -400.0, 400.0, 10.0, move |a, v| a.a_fuente(&mid, &id, |f| if let Some(x) = por_id_mut(lista(f, "filtros"), &mid) { x["ajustes"]["speed_x"] = num(v) })));
     }
 }
 /// La viveza es un filtro de color como los demás, con un mando a la vista. En cero se quita y no gasta nada.

@@ -93,6 +93,15 @@ Twitch erlaubt es nicht, dort den Chat anderer Plattformen zu zeigen. Die App wa
 
 Öffne das Menü {Paneles} und setze ein Häkchen bei {Actividad}. Dort werden sie erstellt, und die Leute machen mit, indem sie in den Chat schreiben. Um sie im Stream zu zeigen, füge das Widget {Encuesta y sorteo} hinzu.
 
+### 6. Ein Countdown, der sich mit Spenden ändert
+
+1. Füge das Widget {Reloj y cuenta atrás} hinzu, trage {Tiempo de la cuenta} ein und klicke auf {Empezar}.
+2. Wähle unter {Donaciones} {Suma tiempo} oder {Resta tiempo} und wie viele Sekunden jede wert ist.
+3. Klicke auf {Probar donación}, um zu sehen, was passieren würde. Dein echter Countdown bewegt sich nicht.
+4. Prüfe unter {Conexión con tus canales}, ob bei TikTok und Kick {Conectado} steht. TikTok verbindet sich nur, während du live bist.
+
+Es zählen TikTok-Geschenke, Kicks und Kick-Abos sowie Abos, Bits und Super Chats von Twitch und YouTube.
+
 ## Aufnehmen
 
 In {Ajustes}, {Grabación} wählst du Format, Qualität und Ordner. MKV, MP4, MOV, TS und FLV werden live gespeichert. AVI, WebM, GIF, MP3, M4A, WAV, FLAC und OPUS entstehen am Ende.
@@ -132,6 +141,7 @@ In {Ajustes}, {Grabación} wählst du Format, Qualität und Ordner. MKV, MP4, MO
 - Lass den Codec auf **H.264**. Kick, Twitch, TikTok und Facebook laufen immer in H.264, auch wenn du etwas anderes wählst.
 - Fällt ein Ziel aus, steht der Fehler unter seinem Namen. Die anderen laufen weiter.
 - Trennt eine Plattform mehrmals sofort, liegt es meist am Schlüssel.
+- Wähle in {Ajustes}, {Salida} {Personalizado}, um Auflösung, Bildrate und Bitrate frei einzustellen. Klicke am Ende auf {Guardar cambios}.
 
 ### Verzögerung für kompetitive Spiele
 

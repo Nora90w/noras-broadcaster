@@ -80,19 +80,30 @@ function adelantar() {
   lista = { turno, tocar: preparar(x, turno) }
   lista.tocar.catch(() => {}) // la falla se avisa cuando le toca
 }
+/** Una voz que no contesta nunca no puede dejar mudo al bot: a los 90 segundos se sigue con el próximo mensaje. */
+const conTope = (p) => new Promise((bien, mal) => {
+  const z = setTimeout(() => mal('La voz no respondió.'), 90000)
+  p.then((x) => { clearTimeout(z); bien(x) }, (e) => { clearTimeout(z); mal(e) })
+})
 async function seguir(alFallar) {
   if (hablando) return adelantar()
+  // Al callar al bot empieza otro turno: esta vuelta termina sola y el próximo mensaje abre una nueva, sin esperar a lo que quedó a medias.
+  const turno = corte
   hablando = true
   for (adelantar(); lista; adelantar()) {
     const esta = lista
     try {
-      const tocar = await esta.tocar
+      const tocar = await conTope(esta.tocar)
+      if (turno !== corte) return
       lista = null
-      if (esta.turno === corte) { adelantar(); await tocar() }
+      adelantar()
+      await conTope(Promise.resolve(tocar()))
     } catch (e) {
+      if (turno !== corte) return
       if (lista === esta) lista = null
-      if (esta.turno === corte) alFallar?.(String(e))
+      alFallar?.(String(e))
     }
+    if (turno !== corte) return
   }
   hablando = false
 }
@@ -107,4 +118,4 @@ export function decir(t, b = {}, alFallar, sitio, cuerpo, id) {
   seguir(alFallar)
   return true
 }
-export function callar() { corte++; fila.vaciar(); s?.cancel(); sonando?.(); invoke('callar').catch(() => {}) }
+export function callar() { corte++; fila.vaciar(); lista = null; hablando = false; s?.cancel(); sonando?.(); invoke('callar').catch(() => {}) }

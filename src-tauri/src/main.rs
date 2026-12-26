@@ -10,6 +10,7 @@ mod hoja;
 mod idioma;
 mod macros;
 mod motor;
+mod reloj;
 mod remoto;
 mod store;
 mod ventana;
@@ -249,7 +250,14 @@ async fn actualizar(app: AppHandle, estudio: E<'_>) -> Result<(), String> {
     if estudio.activa() {
         return Err("Detén la transmisión o la grabación antes de actualizar.".into());
     }
-    let u = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    // El instalador no puede reemplazar el motor mientras está abierto. Se cierra justo antes de abrir el instalador,
+    // para que la app siga entera si algo falla en el camino.
+    let (a, e) = (app.clone(), estudio.inner().clone());
+    let u = app.updater_builder().on_before_exit(move || {
+        e.cerrar();
+        a.cleanup_before_exit();
+    });
+    let u = u.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
     let u = u.ok_or("Ya tienes la última versión.")?;
     // La firma se comprueba aquí: un archivo alterado no se instala.
     let mut done = 0;
@@ -264,10 +272,14 @@ async fn actualizar(app: AppHandle, estudio: E<'_>) -> Result<(), String> {
         )
         .await
         .map_err(|e| format!("No se pudo descargar: {e}"))?;
-    // El instalador no puede reemplazar el motor mientras está abierto.
+    // La descarga tarda: mientras tanto se pudo empezar una transmisión o una grabación.
+    if estudio.activa() {
+        return Err("Detén la transmisión o la grabación antes de actualizar.".into());
+    }
+    aparte(move || u.install(bytes).map_err(|e| format!("No se pudo actualizar: {e}"))).await?;
+    // En Windows no llega aquí: el instalador cierra la app y la vuelve a abrir.
     let e = estudio.inner().clone();
     aparte(move || Ok(e.cerrar())).await?;
-    u.install(bytes).map_err(|e| format!("No se pudo actualizar: {e}"))?;
     app.restart();
 }
 

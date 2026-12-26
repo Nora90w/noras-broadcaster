@@ -86,6 +86,11 @@ fn correr(app: AppHandle, entra: Sender<Entra>, sale: Receiver<Entra>) -> Result
                 }
             } else if let Some(ev) = v["emitir"].as_str().map(String::from) {
                 let _ = app.emit(&ev, v["datos"].take());
+            } else if let (Some(id), true) = (v["id"].as_u64(), v["que"] == "callar") {
+                // Aquí mismo y en orden: si se cruza con el mensaje que llega después, lo dejaría sin sonar.
+                chat::callar();
+                voz::parar();
+                let _ = entra.send(Entra::Texto(json!({ "t": "respuesta", "id": id, "ok": null }).to_string()));
             } else if let (Some(id), Some(que)) = (v["id"].as_u64(), v["que"].as_str().map(String::from)) {
                 let (app, e, d) = (app.clone(), entra.clone(), v["datos"].take());
                 tauri::async_runtime::spawn(async move {
@@ -178,11 +183,6 @@ async fn orden(app: &AppHandle, que: &str, d: Value) -> Result<Value, String> {
         "calentar" => Ok(Value::Null),
         "tocar" => voz::tocar(d["n"].as_u64().unwrap_or(0)).await.map(nada),
         "speak" => chat::speak(s("text"), n("rate"), n("volume"), d["voz"].as_str().map(String::from)).await.map(nada),
-        "callar" => {
-            chat::callar();
-            voz::parar();
-            Ok(Value::Null)
-        }
         _ => Err("Orden desconocida.".into()),
     }
 }
@@ -358,6 +358,27 @@ mod tests {
             contestar(toca, "tocar", Value::Null)?;
             contestar(toca, "tocar", Value::Null)?;
             assert_eq!((cuantos("preparar"), cuantos("tocar")), (0, 0));
+            // Silenciar mientras habla y volver a activar: lee el próximo aunque la voz de antes nunca haya contestado.
+            let leer = |si: bool| toca(Some(&json!({ "t": "aviso", "ev": "hoja", "datos": { "chat": { "canales": [{ "sitio": "twitch", "nombre": "Prueba", "on": true }], "bot": { "leer": si, "decir": true, "voz": "" } }, "idioma": "es", "piezas": [] } }).to_string())).map(drop);
+            for n in 0..3 {
+                l.borrow_mut().clear();
+                manda(&format!("d{n}"), "qué juego es ese")?;
+                if n > 0 {
+                    contestar(toca, "preparar", json!(20 + n))?;
+                    assert_eq!(cuantos("tocar"), 1);
+                }
+                manda(&format!("e{n}"), "de dónde eres amigo")?;
+                leer(false)?;
+                assert_eq!(cuantos("callar"), 1);
+                l.borrow_mut().clear();
+                manda(&format!("f{n}"), "esto no se lee")?;
+                assert_eq!(cuantos("preparar"), 0);
+                leer(true)?;
+                manda(&format!("g{n}"), "juega otra partida")?;
+                contestar(toca, "preparar", json!(30 + n))?;
+                assert_eq!(l.borrow().iter().find(|v| v["que"] == "tocar").expect("vuelve a leer")["datos"]["n"], 30 + n);
+                contestar(toca, "tocar", Value::Null)?;
+            }
             Ok(())
         })
         .unwrap();

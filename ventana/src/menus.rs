@@ -223,7 +223,11 @@ pub fn agregar(a: &mut App, en: (i32, i32)) {
     let mut l = vec![];
     for g in GRUPOS {
         l.push(raya());
-        l.extend(quedan.iter().filter(|x| en_grupo(g, x)).map(|x| uno(x)));
+        if g[0] == "text_" {
+            let w = a.windows();
+            l.push(sub(t("Texto"), estilos(w).map(|e| it(e.s("nombre"), move |a| a.agregar_texto(e))).collect()));
+        }
+        l.extend(quedan.iter().filter(|x| en_grupo(g, x) && !x.s("tipo").starts_with("text_")).map(|x| uno(x)));
     }
     l.extend([raya(), it("Enlace del navegador", |a| a.agregar_web("enlace"))]);
     l.push(sub(t("Widgets"), widgets::TODOS[1..].iter().map(|k| it(widgets::de(k).unwrap().nombre, move |a| a.agregar_web(k))).collect()));
@@ -385,12 +389,40 @@ fn temporizador(a: &mut App, m: u32) {
     let s = if m > 0 { tf("Todo se detendrá en {0} minutos.", &[&m.to_string()]) } else { t("Temporizador cancelado.") };
     a.avisar(s, false);
 }
+/// Cada cuánto se busca una versión nueva con la app abierta, en segundos.
+pub const CADA: u32 = 6 * 3600;
+/// Busca sin molestar: solo dice algo si hay una versión que todavía no se ofreció.
+pub fn buscar_sola(a: &mut App) {
+    if a.ui("buscar_version") && !a.en_marcha("") && a.bajando.is_none() {
+        a.pedir("buscar_version", json!({}), |a, r| {
+            let Some(v) = r.ok().filter(Value::is_object) else { return };
+            if a.nueva.as_ref().is_none_or(|n| n.s("version") != v.s("version")) {
+                hay(a, v);
+            }
+        });
+    }
+}
+fn hay(a: &mut App, v: Value) {
+    let boton = tf("Actualizar a la {0}", &[v.s("version")]);
+    a.avisar_con(tf("Hay una versión nueva: {0}.", &[v.s("version")]), false, Some((boton, Rc::new(actualizar))));
+    a.nueva = Some(v);
+}
+pub fn actualizar(a: &mut App) {
+    if a.bajando.is_some() {
+        return;
+    }
+    a.bajando = Some(0.0);
+    a.avisar("Descargando la versión nueva. La app se cierra y se abre sola, con tus escenas y ajustes iguales.", false);
+    a.pedir("actualizar", json!({}), |a, r| {
+        a.bajando = None;
+        if let Err(e) = r {
+            a.avisar(e, true)
+        }
+    });
+}
 pub fn buscar(a: &mut App) {
     a.pedir("buscar_version", json!({}), |a, r| match r {
-        Ok(v) if v.is_object() => {
-            a.avisar(tf("Hay una versión nueva: {0}.", &[v.s("version")]), false);
-            a.nueva = Some(v);
-        }
+        Ok(v) if v.is_object() => hay(a, v),
         Ok(_) => a.avisar("Ya tienes la última versión.", false),
         Err(_) => a.avisar("No pude buscar versiones nuevas. Revisa tu conexión.", true),
     });

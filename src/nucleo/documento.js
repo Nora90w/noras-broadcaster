@@ -1,4 +1,5 @@
 // Forma del documento: valores de fábrica, migración desde la 0.2 y arreglos al abrir uno viejo.
+import ESTILOS from './estilos.json' with { type: 'json' }
 const uid = () => Math.random().toString(36).slice(2, 9)
 export const SITIOS = {
   Twitch: { url: 'rtmps://ingest.global-contribute.live-video.net:443/app', max: 6000 },
@@ -40,6 +41,37 @@ export function espacioRetraso(d) {
 export const memoriaRetraso = (d) => espacioRetraso(d).ram
 /** Segundos como 4:05. */
 export const minutos = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** Lo que cambia mientras corre un reloj. Igual que en reloj.rs: solo lo mueve la app. */
+export const MARCHA = ['hasta', 'quedan', 'desde', 'van']
+/** Lo que puede cambiar la cuenta atrás: clave, nombre y segundos de fábrica. Los mismos que en reloj.rs. */
+export const VALEN = [['s_moneda', 'Cada moneda de TikTok', 1], ['s_kick', 'Cada Kick', 1], ['s_sub', 'Cada suscripción o miembro', 60], ['s_bits', 'Cada 100 bits', 60], ['s_super', 'Cada Super Chat', 60]]
+/** Donaciones para probar la cuenta atrás: plataforma, nombre, clase y cantidad. */
+export const DONACIONES = [
+  ['TikTok', 'Rosa (1 moneda)', 'moneda', 1], ['TikTok', 'TikTok (1 moneda)', 'moneda', 1], ['TikTok', 'Perfume (20 monedas)', 'moneda', 20], ['TikTok', 'Dona (30 monedas)', 'moneda', 30], ['TikTok', 'Galaxia (1000 monedas)', 'moneda', 1000],
+  ['Kick', '10 Kicks', 'kicks', 10], ['Kick', '100 Kicks', 'kicks', 100], ['Kick', 'Suscripción', 'sub', 1], ['Kick', '5 suscripciones regaladas', 'regalo', 5],
+  ['Twitch', 'Suscripción', 'sub', 1], ['Twitch', '100 bits', 'bits', 100], ['YouTube', 'Miembro', 'miembro', 1], ['YouTube', 'Super Chat', 'superchat', 1],
+]
+/** Milisegundos como 05:00 o 01:05:00. */
+export function comoReloj(ms) {
+  const s = Math.ceil(Math.max(0, ms) / 1000), dos = (n) => String(n).padStart(2, '0')
+  return (s >= 3600 ? dos(Math.floor(s / 3600)) + ':' : '') + dos(Math.floor(s / 60) % 60) + ':' + dos(s % 60)
+}
+export const FPS_COMUNES = ['10/1', '20/1', '24000/1001', '24/1', '25/1', '30000/1001', '30/1', '48/1', '50/1', '60000/1001', '60/1', '120/1', '144/1', '165/1', '240/1', '360/1']
+/** Fotogramas por segundo escritos a mano. Los de televisión son fracciones: 59,94 es 60000/1001. */
+export function fraccion(v) {
+  const n = [24000, 30000, 60000, 120000].find((n) => Math.abs(n / 1001 - v) < 0.011)
+  return n ? [n, 1001] : [Math.min(1000, Math.max(1, Math.round(v))), 1]
+}
+/** La misma forma con otro alto (el lado corto). */
+export function conAlto(w, h, alto) { const k = alto / Math.max(1, Math.min(w, h)); return { w: Math.round((w * k) / 4) * 4, h: Math.round((h * k) / 2) * 2 } }
+/** Cambia el tamaño de un lienzo y lleva todo lo que tiene a la nueva escala. Con `alto` se conserva la forma. */
+export function medirLienzo(x, l, alto, w, h) {
+  if (alto) ({ w, h } = conAlto(l.w, l.h, alto))
+  w = Math.max(64, Math.min(8192, w)); h = Math.max(64, Math.min(8192, h))
+  const kx = w / l.w, ky = h / l.h
+  x.escenas.filter((e) => e.lienzo === l.id).forEach((e) => e.elementos.forEach((i) => { i.x = Math.round(i.x * kx); i.y = Math.round(i.y * ky); i.w = Math.round(i.w * kx); i.h = Math.round(i.h * ky) }))
+  l.w = w; l.h = h
+}
 /** Destinos a la vez con los que se ha probado la app. */
 export const PROBADOS = 4
 export const CHATS = { twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube', tiktok: 'TikTok' }
@@ -129,6 +161,14 @@ export function sinAlertas(d) {
   if (comandos) d.chat.comandos = d.chat.comandos.filter((k) => k.hace !== 'alerta')
   return !!(fuera.size || pasos || comandos)
 }
+/** Antes los relojes nacían con un fondo verde. Una sola vez, a los que siguen como vinieron se les quita; los elegidos a mano no cambian. */
+export function sinVerde(d) {
+  if (d.interfaz?.sin_verde) return false
+  let hubo = false
+  for (const { ajustes: a } of d.fuentes ?? []) if (a?.clase && a.fondo === '#0e2316' && a.opacidad === 0.9) { a.fondo = '#111111'; if (a.clase === 'reloj') a.opacidad = 0; hubo = true }
+  d.interfaz = { ...d.interfaz, sin_verde: true }
+  return hubo
+}
 export function completar(d, { carpeta, sistema }) {
   sinAlertas(d)
   d.v = 1
@@ -182,6 +222,26 @@ export function nuevo({ sistema, idioma }) {
   return d
 }
 export const texto = (s, text, size = 96) => ({ text, font: { face: WIN(s) ? 'Segoe UI' : 'Sans', size, style: 'Bold', flags: 1 }, ...(WIN(s) ? { color: 0xffffff, outline: true, outline_size: 4, outline_color: 0x0c0f0b } : { outline: true }) })
+
+/** Los estilos de texto que se pueden agregar. */
+export const estilos = (s) => ESTILOS.filter((e) => WIN(s) || e.solo !== 'windows')
+/** Lo que cambia un estilo. Lo demás (lo que dice, la letra, el archivo) es de la persona. */
+const LOOK = ['gap', 'color', 'opacity', 'gradient', 'gradient_color', 'gradient_opacity', 'color1', 'color2', 'bk_color', 'bk_opacity', 'bk_margin', 'bk_round', 'outline', 'outline_size', 'outline_color', 'outline_opacity', 'glow', 'glow_color', 'drop_shadow', 'vertical']
+// El motor guarda el color al revés: azul, verde, rojo.
+const tono = (h) => { const n = parseInt(h.slice(1), 16); return ((n & 0xff) << 16) | (n & 0xff00) | (n >> 16) }
+export function conEstilo(s, a, e) {
+  const r = Object.fromEntries(Object.entries(a).filter(([k]) => !LOOK.includes(k))), arriba = tono(e.arriba), abajo = e.abajo ? tono(e.abajo) : arriba
+  Object.assign(r, WIN(s) ? { color: arriba, gradient: !!e.abajo, gradient_color: abajo } : { color1: (arriba | 0xff000000) >>> 0, color2: (abajo | 0xff000000) >>> 0 })
+  for (const [k, v] of Object.entries(e.ajustes)) r[k] = typeof v === 'string' ? tono(v) : v
+  return r
+}
+/** Pone o quita el movimiento de un texto: es un filtro como los demás. */
+export function conMovimiento(f, e, ancho, nombre) {
+  const id = 'mov-' + f.id
+  f.filtros = f.filtros.filter((x) => x.id !== id)
+  if (e.corre) f.filtros.push({ id, tipo: 'scroll_filter', nombre, on: true, ajustes: { speed_x: e.corre, speed_y: 0, loop: true, limit_cx: true, cx: ancho } })
+}
+export const textoNuevo = (s, text, e) => ({ ...conEstilo(s, { text, font: { face: WIN(s) ? 'Segoe UI' : 'Sans', size: e.tam, style: 'Bold', flags: 1 } }, e), ...(e.id === 'archivo' ? { [WIN(s) ? 'read_from_file' : 'from_file']: true } : {}) })
 
 /** Trae lo que la persona ya tenía puesto en la versión 0.2. */
 export function migrar(a, { sistema }) {

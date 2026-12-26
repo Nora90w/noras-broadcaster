@@ -269,13 +269,7 @@ fn tocar(a: &mut App, zona: &str, cual: &str, valor: &str, en: (i32, i32)) {
             "ver" => menus::ver(a, en),
             "ajustes" => a.pagina = "general".into(),
             "aire" => a.pasar_al_aire(),
-            "actualizar" => {
-                a.bajando = Some(0.0);
-                a.pedir("actualizar", json!({}), |a, r| {
-                    a.bajando = None;
-                    if let Err(e) = r { a.avisar(e, true) }
-                });
-            }
+            "actualizar" => menus::actualizar(a),
             _ => {}
         },
         "pestana" => if let Some(p) = &mut a.panel { p.clase = cual.into() } else { a.panel = Some(crate::estado::Panel { clase: cual.into(), id: a.elegido().map_or("", |e| e.s("fuente")).into() }) },
@@ -529,6 +523,7 @@ pub fn pintar(a: &mut App) {
         return;
     }
     let mut hojas: Vec<(&'static str, Forma)> = vec![];
+    ajustes::al_salir(a);
     let ve = |a: &App, id: &str| a.pagina.is_empty() && !a.oculto(id);
     if a.pagina.is_empty() {
         if ve(a, "controles") { hojas.push(("controles", controles(a))) }
@@ -979,16 +974,16 @@ fn actividad(a: &App) -> Forma {
         f.junto(vec![txt(format!("{}{} {}{}", if e.s("from").is_empty() { String::new() } else { format!("{} · ", e.s("from")) }, e.s("user"), e.s("texto"), if e.si("prueba") { format!(" ({})", t("prueba")) } else { String::new() }))]);
     }
     if a.sucesos.is_empty() && a.creando.is_empty() && !x["encuesta"].is_object() && !x["sorteo"].is_object() {
-        f.nota("Aquí ves suscripciones, bits, raids y Super Chat apenas llegan.");
+        f.nota("Aquí ves suscripciones, bits, Kicks, regalos, raids y Super Chat apenas llegan.");
     }
     f
 }
-const EVENTOS: [(&str, &str, &str, f64); 9] = [("Twitch", "sub", "Suscripción", 100.), ("Twitch", "regalo", "Suscripciones regaladas", 5.), ("Twitch", "bits", "Bits", 100.), ("Twitch", "raid", "Raid", 100.), ("Kick", "sub", "Suscripción", 100.), ("Kick", "regalo", "Suscripciones regaladas", 5.), ("Kick", "raid", "Raid", 100.), ("YouTube", "miembro", "Miembro", 100.), ("YouTube", "superchat", "Super Chat", 5.)];
+const EVENTOS: [(&str, &str, &str, f64); 11] = [("Twitch", "sub", "Suscripción", 100.), ("Twitch", "regalo", "Suscripciones regaladas", 5.), ("Twitch", "bits", "Bits", 100.), ("Twitch", "raid", "Raid", 100.), ("Kick", "kicks", "Kicks", 100.), ("Kick", "sub", "Suscripción", 100.), ("Kick", "regalo", "Suscripciones regaladas", 5.), ("Kick", "raid", "Raid", 100.), ("YouTube", "miembro", "Miembro", 100.), ("YouTube", "superchat", "Super Chat", 5.), ("TikTok", "moneda", "Regalo", 1.)];
 fn eventos() -> Vec<(String, String)> {
     EVENTOS.iter().enumerate().map(|(i, e)| (i.to_string(), format!("{} · {}", e.0, t(e.2)))).chain([("chat".into(), t("Mensaje de chat"))]).collect()
 }
 fn simular(a: &mut App, v: &str) {
-    let texto = |k| match k { "sub" => "se suscribió", "regalo" => "regaló 5 suscripciones", "bits" => "envió 100 bits", "raid" => "llegó con 20 personas", "miembro" => "es miembro del canal", _ => "envió $5" };
+    let texto = |k| match k { "sub" => "se suscribió", "regalo" => "regaló 5 suscripciones", "bits" => "envió 100 bits", "raid" => "llegó con 20 personas", "miembro" => "es miembro del canal", "kicks" => "envió 100 Kicks", "moneda" => "regaló 1 × Rose", _ => "envió $5" };
     match v.parse::<usize>().ok().and_then(|i| EVENTOS.get(i)) {
         Some(e) => a.emitir("simular", json!({ "clase": e.1, "user": "Nora", "texto": texto(e.1), "monto": e.3, "from": e.0 })),
         None => a.emitir("simular", json!({ "user": "Nora", "text": t("Hola, esto es una prueba"), "from": "Twitch", "role": "" })),

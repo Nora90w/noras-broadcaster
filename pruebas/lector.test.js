@@ -73,3 +73,17 @@ test('TikTok no baja ni reproduce el video, y el resto sigue', op, async () => {
   })
   assert.match(JSON.stringify(r), /espera NotAllowedError/)
 })
+test('TikTok: una racha de regalos se cuenta una sola vez, con sus monedas', op, async () => {
+  const r = await abrir('https://www.tiktok.com/@nora/live', `<div data-e2e="chat-room"><div id="l">${fila('Ana', 'hola')}</div></div><script>
+    const oyen = []; window.im = { on: (n, f) => n === 'GiftMessage' && oyen.push(f), off() {} }
+    window.da = (p) => oyen.forEach((f) => f({ user: { id_str: '1', nickname: 'Ana' }, ...p }, { msg_id: Math.random() }))
+    document.querySelector('[data-e2e="chat-room"]').__reactFiber$x = { memoizedProps: {}, return: { memoizedProps: { value: { imInstance: window.im } } } }
+  </script>`, 2500, async () => {
+    const rosa = { gift_id: 5655, gift: { type: 1, name: 'Rose', diamond_count: 1 }, group_id: '77' }
+    for (const n of [1, 2, 5, 5]) window.da({ ...rosa, repeat_count: n })
+    window.da({ ...rosa, repeat_count: 5, repeat_end: 1 })
+    window.da({ gift_id: 1, gift: { type: 2, name: 'Galaxy', diamond_count: 1000 }, repeat_count: 1 })
+    await new Promise((f) => setTimeout(f, 1500))
+  })
+  assert.deepEqual(r.m.filter((x) => x.kind).map((x) => [x.user, x.event, x.kind, x.amount]), [['Ana', 'regaló 5 × Rose', 'moneda', 5], ['Ana', 'regaló 1 × Galaxy', 'moneda', 1000]])
+})

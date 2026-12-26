@@ -10,7 +10,11 @@ use std::rc::Rc;
 /// Lo que se está haciendo en los ajustes y no se guarda en el documento.
 #[derive(Default)]
 pub struct Estado {
-    pub minutos: f64,
+    /// La prueba de donaciones de la cuenta atrás: cuál, cuánto marca y qué pasó.
+    pub donacion: Option<usize>,
+    pub probado: Option<f64>,
+    pub paso: String,
+    pub sube: bool,
     pub clave: String,
     /// Voz que se está descargando y cuánto lleva.
     pub bajando: Option<(String, f64)>,
@@ -25,6 +29,8 @@ pub struct Estado {
     voz: String,
     ultima: String,
     avanzadas: bool,
+    /// La página Salida se edita aparte y se aplica con Guardar: lo que había al empezar y cómo quedaría.
+    borrador: Option<(Value, Value)>,
 }
 impl Estado {
     pub fn pedir_voces(&mut self) {
@@ -44,6 +50,74 @@ fn interruptores(f: &mut Forma, d: &Value, l: &[(&'static str, &str)]) {
     for (k, n) in l {
         let p = en("interfaz", k);
         f.check(n, d["interfaz"].si(k), move |a, v| p(a, v.into()));
+    }
+}
+/// Lo que se edita en la página Salida.
+fn de_salida(d: &Value) -> Value {
+    json!({ "salida": d["salida"], "fps": d["fps"], "fps_den": d["fps_den"], "lienzos": d.l("lienzos").iter().map(|l| json!({ "id": l["id"], "w": l["w"], "h": l["h"], "bitrate": l.n("bitrate") })).collect::<Vec<_>>() })
+}
+/// Cambia el borrador de Salida. El estudio no se entera hasta Guardar.
+fn anota(a: &mut App, f: impl FnOnce(&mut Value)) {
+    let d = de_salida(&a.doc);
+    let b = a.ajustes.borrador.get_or_insert_with(|| (d.clone(), d));
+    f(&mut b.1);
+    if b.0 == b.1 {
+        a.ajustes.borrador = None;
+    }
+}
+/// Lo mismo, cuando el cambio saca al perfil de «Ultra ligero», «Equilibrado» o «Alto rendimiento».
+fn a_mano(a: &mut App, f: impl FnOnce(&mut Value)) {
+    anota(a, |x| {
+        f(x);
+        x["salida"]["ritmo"] = "propio".into();
+    });
+}
+/// Fotogramas por segundo escritos a mano. Los de televisión son fracciones: 59,94 es 60000/1001.
+fn fraccion(v: f64) -> (f64, f64) {
+    [24000., 30000., 60000., 120000.].into_iter().find(|n| (n / 1001.0 - v).abs() < 0.011).map_or((v.round().clamp(1.0, 1000.0), 1.0), |n| (n, 1001.0))
+}
+pub fn guardar_salida(a: &mut App) {
+    let Some((_, mut b)) = a.ajustes.borrador.take() else { return };
+    if a.en_marcha("") {
+        return a.avisar("Detén la transmisión y la grabación para cambiar esto.", false);
+    }
+    let k = b["salida"].n("bitrate");
+    b["salida"]["bitrate"] = num(if k > 0.0 { k.round().clamp(100.0, 300_000.0) } else { 6000.0 });
+    let (fps, den) = (b.n("fps").max(1.0), b.n("fps_den").max(1.0));
+    let comun = FPS.iter().any(|x| x.0 == fps && x.1 == den);
+    // El tamaño de los lienzos y los fps se pueden deshacer con Ctrl+Z; lo demás no.
+    a.cambio(|x| {
+        encima(x, json!({ "fps": num(fps), "fps_den": num(den), "fps_tipo": if comun { "comun" } else if den == 1.0 { "entero" } else { "fraccion" } }));
+        for l in b.l("lienzos") {
+            // El video necesita medidas pares.
+            let par = |k: &str| ((l.n(k) / 2.0).round() * 2.0).clamp(64.0, 8192.0);
+            let igual = por_id(x.l("lienzos"), l.s("id")).is_none_or(|y| y.n("w") == par("w") && y.n("h") == par("h"));
+            if !igual {
+                medir_lienzo(x, l.s("id"), 0.0, par("w"), par("h"));
+            }
+            if let Some(y) = por_id_mut(lista(x, "lienzos"), l.s("id")).filter(|y| y.n("bitrate") != l.n("bitrate")) {
+                y["bitrate"] = l["bitrate"].clone();
+            }
+        }
+    });
+    a.ajuste(|x| x["salida"] = b["salida"].clone());
+    a.formas.olvidar_formularios();
+    let l = &a.doc["lienzos"][0];
+    let s = tf("Salida guardada: {0} × {1}, {2} fps, {3} kbps.", &[&como_num(l.n("w")), &como_num(l.n("h")), &fps_de(&a.doc), &como_num(a.doc["salida"].n("bitrate"))]);
+    a.avisar(s, false);
+}
+/// Los fps como se leen: 60, 59.94.
+fn fps_de(d: &Value) -> String {
+    let x = d.n("fps") / d.n("fps_den").max(1.0);
+    if x.fract() == 0.0 { como_num(x) } else { format!("{x:.2}") }
+}
+/// Avisa una vez al salir de Salida sin guardar.
+pub fn al_salir(a: &mut App) {
+    if a.ajustes.ultima == "salida" && a.pagina != "salida" {
+        a.ajustes.ultima = a.pagina.clone();
+        if a.ajustes.borrador.is_some() {
+            a.avisar_con("No guardaste los cambios de Salida.", false, Some((t("Guardar"), Rc::new(guardar_salida))));
+        }
     }
 }
 pub fn pagina(a: &mut App) -> Forma {
@@ -136,45 +210,105 @@ fn salida(a: &mut App, f: &mut Forma, d: &Value, marcha: bool) {
         a.ajustes.programada = Some(false);
         a.pedir("gpu_programada", json!({}), |a, r| a.ajustes.programada = Some(r.is_ok_and(|x| x == true)));
     }
-    let s = &d["salida"];
-    f.titulo("Salida");
-    let p = en("salida", "juego");
-    f.check("Modo juego: dar prioridad a los FPS del juego", s.si("juego"), move |a, v| p(a, v.into()));
-    f.nota("Con otra ventana al frente, la vista previa baja a unos 10 cuadros por segundo, y el juego se copia solo las veces que el directo necesita. Lo que ven tus espectadores no baja.");
-    if a.ajustes.programada == Some(true) {
-        f.grupo("¿La grabación se ve a tirones?").nota("Windows tiene encendida la programación de GPU acelerada por hardware, que en algunos equipos traba la captura. Puedes apagarla y reiniciar.");
-        f.fila(vec![boton("Abrir la configuración de gráficos", |a| a.mandar("abrir_graficos", json!({})))]);
+    // Si algo de esto cambió por otro lado, el borrador ya no parte de lo que hay.
+    if a.ajustes.borrador.as_ref().is_some_and(|b| b.0 != de_salida(d)) {
+        a.ajustes.borrador = None;
     }
-    f.no = marcha;
-    f.tres("Rendimiento", s.s("ritmo"), vec![("ligero", t("Ultra ligero"), "720p, 30 fps".into()), ("equilibrado", t("Equilibrado"), "1080p, 60 fps".into()), ("alto", t("Alto rendimiento"), t("1080p, 60 fps, más calidad"))], |a, k| {
-        // Perfiles de consumo: cambian lo que más pesa, y todo se puede retocar después.
-        let (cal, fps, kbps, alto) = match k { "ligero" => ("minimo", 30, 4500, 720.0), "equilibrado" => ("minimo", 60, 6000, 1080.0), _ => ("maxima", 60, 8000, 1080.0) };
-        a.cambio(|x| {
-            encima(x, json!({ "fps": fps, "fps_den": 1, "fps_tipo": "comun" }));
-            let ids: Vec<String> = x.l("lienzos").iter().map(|l| l.s("id").into()).collect();
-            ids.iter().for_each(|id| medir_lienzo(x, id, alto, 0.0, 0.0));
-        });
-        a.ajuste(|x| encima(&mut x["salida"], json!({ "calidad": cal, "bitrate": kbps, "ritmo": k })));
+    let sucio = a.ajustes.borrador.is_some();
+    let b = a.ajustes.borrador.as_ref().map_or_else(|| de_salida(d), |b| b.1.clone());
+    let (s, d) = (&b["salida"], &{
+        // Lo que se ve en la página es el borrador, también en las cuentas de memoria y los avisos.
+        let mut x = d.clone();
+        encima(&mut x, json!({ "salida": b["salida"], "fps": b["fps"], "fps_den": b["fps_den"] }));
+        for l in b.l("lienzos") {
+            if let Some(y) = por_id_mut(lista(&mut x, "lienzos"), l.s("id")) {
+                encima(y, l.clone());
+            }
+        }
+        x
     });
-    let p = en("salida", "bitrate");
-    f.campo("Bitrate de video (kbps)", numero(s.n("bitrate"), 500.0, 80000.0, 6000.0, move |a, v| p(a, num(v.round()))));
-    f.campo("Códec", desplegable(s.s("codec"), vec![("h264".into(), t("H.264 (sirve en todas las plataformas)")), ("hevc".into(), "HEVC".into()), ("av1".into(), "AV1".into())], |a, v| a.ajuste(|x| encima(&mut x["salida"], json!({ "codec": v, "codificador": "auto" })))));
+    let pon = |k: &'static str| move |a: &mut App, v: Value| anota(a, |x| x["salida"][k] = v);
+    let pie = |f: &mut Forma| drop(f.fila(vec![principal("Guardar cambios", guardar_salida).no(!sucio).ancho(150.0), boton("Descartar", |a| {
+        a.ajustes.borrador = None;
+        a.formas.olvidar_formularios();
+    }).no(!sucio), tenue(t(if sucio { "Tienes cambios sin guardar." } else { "Todo está guardado." }))]));
+    f.titulo("Salida").nota("Cambia todo lo que quieras y pulsa Guardar una sola vez.");
+    f.no = marcha;
+    pie(f);
+    f.tres("Rendimiento", match s.s("ritmo") { "" => "propio", x => x }, vec![("ligero", t("Ultra ligero"), "720p, 30 fps".into()), ("equilibrado", t("Equilibrado"), "1080p, 60 fps".into()), ("alto", t("Alto rendimiento"), t("1080p, 60 fps, más calidad")), ("propio", t("Personalizado"), t("Lo que tú elijas"))], |a, k| {
+        // Perfiles de consumo: cambian lo que más pesa, y todo se puede retocar después.
+        let (cal, fps, kbps, alto) = match k { "ligero" => ("minimo", 30, 4500, 720.0), "equilibrado" => ("minimo", 60, 6000, 1080.0), "alto" => ("maxima", 60, 8000, 1080.0), _ => return anota(a, |x| x["salida"]["ritmo"] = "propio".into()) };
+        anota(a, |x| {
+            encima(x, json!({ "fps": fps, "fps_den": 1 }));
+            for l in lista(x, "lienzos") {
+                let (w, h) = con_alto(l.n("w"), l.n("h"), alto);
+                encima(l, json!({ "w": num(w), "h": num(h) }));
+            }
+            encima(&mut x["salida"], json!({ "calidad": cal, "bitrate": kbps, "ritmo": k }));
+        });
+    });
+    f.grupo("Resolución");
+    let varios = d.l("lienzos").len() > 1;
+    for l in d.l("lienzos") {
+        let (id, w, h) = (l.s("id").to_string(), l.n("w"), l.n("h"));
+        let mide = |k: &'static str| { let id = id.clone(); move |a: &mut App, v: f64| a_mano(a, |x| if let Some(l) = por_id_mut(lista(x, "lienzos"), &id) { l[k] = num(v.round()) }) };
+        let actual = format!("{}x{}", como_num(w), como_num(h));
+        let mut de: Vec<(String, String)> = [(3840, 2160), (2560, 1440), (1920, 1080), (1664, 936), (1600, 900), (1280, 720), (960, 540), (854, 480)].iter().map(|(x, y)| if w == h { (*y, *y) } else if h > w { (*y, *x) } else { (*x, *y) }).map(|(x, y)| (format!("{x}x{y}"), format!("{x} × {y}"))).collect();
+        if !de.iter().any(|x| x.0 == actual) {
+            de.insert(0, (actual.clone(), t("Personalizada")));
+        }
+        let (i1, i2) = (mide("w"), mide("h"));
+        let elige = { let id = id.clone(); move |a: &mut App, v: &str| if let Some((w, h)) = v.split_once('x').and_then(|(w, h)| Some((de_num(w)?, de_num(h)?))) { a_mano(a, |x| if let Some(l) = por_id_mut(lista(x, "lienzos"), &id) { encima(l, json!({ "w": num(w), "h": num(h) })) }) } };
+        let campos = vec![desplegable(&actual, de, elige), cifra(w, i1), txt("×").ancho(10.0), cifra(h, i2)];
+        if varios { f.campos(l.s("nombre"), campos); } else { f.fila(campos); }
+    }
+    if s["codec"] == "h264" && d.l("lienzos").iter().any(|l| l.on() && l.n("w").max(l.n("h")) > 4096.0) {
+        f.aviso("Con H.264 muchas tarjetas llegan hasta 4096 de ancho o alto. Para más, usa HEVC.");
+    }
+    f.nota("Puedes escribir cualquier medida. Lo que tienes en tus escenas se acomoda solo.");
+    let (fps, den) = (d.n("fps"), d.n("fps_den").max(1.0));
+    let mut l: Vec<_> = [24., 30., 48., 60., 120.].into_iter().map(|x| c("boton").t(como_num(x)).si(fps == x && den == 1.).al(move |a| a_mano(a, |b| encima(b, json!({ "fps": num(x), "fps_den": 1 }))))).collect();
+    l.extend([cifra(de_num(&fps_de(d)).unwrap_or(60.0), |a, v| if v >= 1.0 { let (n, m) = fraccion(v); a_mano(a, |b| encima(b, json!({ "fps": num(n), "fps_den": num(m) }))) }), tenue(t("u otro número")).ancho(110.0)]);
+    f.campos("Fotogramas por segundo (Hz)", l);
+    if fps / den > 60.0 {
+        f.nota("Las plataformas suelen mostrar hasta 60. Para transmitir, usa 60: con los mismos kbps, más fotogramas se ven más pixelados.");
+    } else if fps / den == 60.0 {
+        f.nota("Con 60, tu directo sale a 60 cuadros reales. La plataforma decide a cuánto lo muestra: si alguien lo ve a 30, debe elegir la calidad que termina en 60 en el reproductor.");
+    }
+    let mut l = vec![cifra(s.n("bitrate"), |a, v| a_mano(a, |x| x["salida"]["bitrate"] = num(v.round()))).ancho(92.0)];
+    l.extend([3000., 4500., 6000., 8000., 12000.].into_iter().map(|x| c("boton").t(como_num(x)).si(s.n("bitrate") == x).al(move |a| a_mano(a, |b| b["salida"]["bitrate"] = num(x)))));
+    f.campos("Bitrate de video (kbps)", l);
+    for x in d.l("destinos").iter().filter(|x| x.si("on")) {
+        let (max, k) = (sitio(x.s("sitio")).max, kbps_de(d, x));
+        if max > 0 && k > max as f64 {
+            f.aviso(tf("{0} recomienda no pasar de {1} kbps.", &[x.s("nombre"), &max.to_string()]));
+        }
+        if x.n("bitrate") > 0.0 {
+            f.nota(tf("{0} usa su propia calidad: {1} kbps. Se cambia en Destinos.", &[x.s("nombre"), &como_num(k)]));
+        }
+    }
+    for l in d.l("lienzos").iter().filter(|l| l.n("bitrate") > 0.0) {
+        let id = l.s("id").to_string();
+        f.fila(vec![tenue(tf("El lienzo {0} tiene su propio bitrate: {1} kbps.", &[l.s("nombre"), &como_num(l.n("bitrate"))])), boton("Usar el de arriba", move |a| anota(a, |x| if let Some(l) = por_id_mut(lista(x, "lienzos"), &id) { l["bitrate"] = json!(0.0) }))]);
+    }
+    f.grupo("Compresión y sonido");
+    f.campo("Códec", desplegable(s.s("codec"), vec![("h264".into(), t("H.264 (sirve en todas las plataformas)")), ("hevc".into(), "HEVC".into()), ("av1".into(), "AV1".into())], |a, v| anota(a, |x| encima(&mut x["salida"], json!({ "codec": v, "codificador": "auto" })))));
     if s["codec"] != "h264" {
         f.nota("Recomendado: H.264. Con otro códec, la app comprime el video otra vez para Kick, Twitch, TikTok y Facebook, y gasta más.");
-        f.fila(vec![boton("Usar H.264 en todo", App::usar_h264)]);
+        f.fila(vec![boton("Usar H.264 en todo", |a| anota(a, |x| encima(&mut x["salida"], json!({ "codec": "h264", "codificador": "auto" }))))]);
     }
     let cods: Vec<_> = a.tipos.l("codificadores").iter().filter(|x| x.si("imagen") && x["codec"] == s["codec"]).cloned().collect();
     let mut l = fijas(&[("auto", "Automático: el que menos gasta en tu equipo")]);
     l.extend(cods.iter().map(|x| (x.s("tipo").into(), if x.si("grafica") { x.s("nombre").into() } else { format!("{} ({})", x.s("nombre"), t("usa el procesador")) })));
-    let p = en("salida", "codificador");
+    let p = pon("codificador");
     f.campo("Codificador", desplegable(s.s("codificador"), l, move |a, v| p(a, v.into())));
-    f.campo("Prioridad", desplegable(s.s("calidad"), fijas(&[("minimo", "Gastar lo mínimo"), ("equilibrado", "Equilibrado"), ("maxima", "Máxima calidad")]), |a, v| a.ajuste(|x| encima(&mut x["salida"], json!({ "calidad": v, "ritmo": "" })))));
-    let p = en("salida", "audio");
+    f.campo("Prioridad", desplegable(s.s("calidad"), fijas(&[("minimo", "Gastar lo mínimo"), ("equilibrado", "Equilibrado"), ("maxima", "Máxima calidad")]), |a, v| a_mano(a, |x| x["salida"]["calidad"] = v.into())));
+    let p = pon("audio");
     f.campo("Sonido (kbps)", desplegable(&como_num(s.n("audio")), numeros(&AUDIOS), move |a, v| p(a, num(de_num(v).unwrap_or(160.0)))));
-    let p = en("salida", "retraso");
+    let p = pon("retraso");
     let r = s.n("retraso");
-    f.campo("Retraso de la transmisión (segundos)", c("entrada").v(como_num(r)).ancho(92.0).h(move |a, v| p(a, num(de_num(v).unwrap_or(0.0).round().clamp(0.0, RETRASO_MAX)))));
-    f.fila([0., 30., 60., 120., 300.].iter().map(|x| { let (p, x) = (en("salida", "retraso"), *x); c("boton").t(if x == 0. { t("Sin retraso") } else if x < 60. { format!("{x} s") } else { format!("{} min", x / 60.) }).si(r == x).al(move |a| p(a, num(x))) }).collect());
+    f.campo("Retraso de la transmisión (segundos)", cifra(r, move |a, v| p(a, num(v.round().min(RETRASO_MAX)))).ayuda("0"));
+    f.fila([0., 30., 60., 120., 300.].iter().map(|x| { let (p, x) = (pon("retraso"), *x); c("boton").t(if x == 0. { t("Sin retraso") } else if x < 60. { format!("{x} s") } else { format!("{} min", x / 60.) }).si(r == x).al(move |a| p(a, num(x))) }).collect());
     if r > 0.0 {
         let (ram, disco) = espacio_retraso(d);
         let mut s = tf("El público ve tu juego {0} después. La calidad no cambia. Si se corta internet, el retraso no se acorta.", &[&minutos(r)]);
@@ -196,14 +330,22 @@ fn salida(a: &mut App, f: &mut Forma, d: &Value, marcha: bool) {
             encima(&mut aj, s["avanzado"][&cod].clone());
             let k2 = cod.clone();
             f.sangria = 14.0;
-            formulario(a, f, json!({ "codificador": true, "tipo": cod, "ajustes": aj }), Rc::new(move |a, k, v| a.ajuste(|x| x["salida"]["avanzado"][&k2][k] = v)));
+            formulario(a, f, json!({ "codificador": true, "tipo": cod, "ajustes": aj }), Rc::new(move |a, k, v| anota(a, |x| x["salida"]["avanzado"][&k2][k] = v)));
             f.fila(vec![boton("Volver a las de fábrica", move |a| {
-                a.ajuste(|x| x["salida"]["avanzado"].as_object_mut().map(|m| m.remove(&cod)));
+                anota(a, |x| drop(x["salida"]["avanzado"].as_object_mut().map(|m| m.remove(&cod))));
                 a.formas.olvidar_formularios();
             })]);
             f.sangria = 0.0;
         }
     }
+    let juego = pon("juego");
+    f.grupo("Mientras juegas").check("Modo juego: dar prioridad a los FPS del juego", s.si("juego"), move |a, v| juego(a, v.into()));
+    f.nota("Con otra ventana al frente, la vista previa baja a unos 10 cuadros por segundo, y el juego se copia solo las veces que el directo necesita. Lo que ven tus espectadores no baja.");
+    if a.ajustes.programada == Some(true) {
+        f.grupo("¿La grabación se ve a tirones?").nota("Windows tiene encendida la programación de GPU acelerada por hardware, que en algunos equipos traba la captura. Puedes apagarla y reiniciar.");
+        f.fila(vec![boton("Abrir la configuración de gráficos", |a| a.mandar("abrir_graficos", json!({})))]);
+    }
+    pie(f);
     f.no = false;
 }
 const FPS: [(f64, f64, &str); 16] = [(10., 1., "10"), (20., 1., "20"), (24000., 1001., "24 NTSC"), (24., 1., "24"), (25., 1., "25 PAL"), (30000., 1001., "29.97"), (30., 1., "30"), (48., 1., "48"), (50., 1., "50 PAL"), (60000., 1001., "59.94"), (60., 1., "60"), (120., 1., "120"), (144., 1., "144"), (165., 1., "165"), (240., 1., "240"), (360., 1., "360")];

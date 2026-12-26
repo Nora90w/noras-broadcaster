@@ -14,7 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 static ENTRA: Mutex<Option<ChildStdin>> = Mutex::new(None);
 /// Ya falló una vez: hasta cerrar la app se usa la ventana web.
 static ROTA: AtomicBool = AtomicBool::new(false);
-const EVENTOS: [&str; 10] = ["doc", "motor", "mensaje", "mensajes", "quitado", "suceso", "estado-chat", "actualizando", "voces", "bajando-voz"];
+const EVENTOS: [&str; 11] = ["doc", "reloj", "motor", "mensaje", "mensajes", "quitado", "suceso", "estado-chat", "actualizando", "voces", "bajando-voz"];
 
 fn programa(app: &AppHandle) -> PathBuf {
     std::env::var_os("NORA_VENTANA").map(PathBuf::from).unwrap_or_else(|| app.path().resource_dir().unwrap_or_default().join(if cfg!(windows) { "nora-ventana.exe" } else { "nora-ventana" }))

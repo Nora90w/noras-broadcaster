@@ -26,8 +26,22 @@ function temporizador(minutos) {
   accion('temporizador', { minutos })
   avisar(minutos ? t('Todo se detendrá en {0} minutos.', minutos) : t('Temporizador cancelado.'))
 }
+/** Busca una versión nueva y avisa solo si todavía no se ofreció. Devuelve si hay una. */
+export async function ofrecer(callada = false) {
+  const v = await invoke('buscar_version')
+  if (v && !(callada && app.nueva?.version === v.version)) avisar(t('Hay una versión nueva: {0}.', v.version), false, { texto: t('Actualizar a la {0}', v.version), f: actualizar })
+  if (v || !callada) app.nueva = v
+  return !!v
+}
+export async function actualizar() {
+  if (app.bajando !== null) return
+  app.bajando = 0
+  avisar(t('Descargando la versión nueva. La app se cierra y se abre sola, con tus escenas y ajustes iguales.'))
+  try { await invoke('actualizar') } catch (e) { avisar(e, true) }
+  app.bajando = null
+}
 export async function buscar() {
-  try { app.nueva = await invoke('buscar_version'); avisar(app.nueva ? t('Hay una versión nueva: {0}.', app.nueva.version) : t('Ya tienes la última versión.')) } catch { avisar(t('No pude buscar versiones nuevas. Revisa tu conexión.'), true) }
+  try { if (!(await ofrecer())) avisar(t('Ya tienes la última versión.')) } catch { avisar(t('No pude buscar versiones nuevas. Revisa tu conexión.'), true) }
 }
 
 export const MENUS = (ver) => [

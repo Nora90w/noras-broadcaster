@@ -93,6 +93,15 @@ A Twitch não permite mostrar na live dela o chat de outras plataformas. O app a
 
 Abra o menu {Paneles} e marque {Actividad}. É ali que eles são criados, e as pessoas participam escrevendo no chat. Para mostrar na live, adicione o widget {Encuesta y sorteo}.
 
+### 6. Contagem regressiva que muda com as doações
+
+1. Adicione o widget {Reloj y cuenta atrás}, escreva o {Tiempo de la cuenta} e clique em {Empezar}.
+2. Em {Donaciones}, escolha {Suma tiempo} ou {Resta tiempo} e quantos segundos cada uma vale.
+3. Clique em {Probar donación} para ver o que aconteceria. Sua contagem de verdade não se move.
+4. Em {Conexión con tus canales}, veja se TikTok e Kick dizem {Conectado}. O TikTok só se conecta enquanto você está ao vivo.
+
+Contam os presentes do TikTok, os Kicks e as inscrições da Kick, e as inscrições, bits e Super Chat da Twitch e do YouTube.
+
 ## Gravar
 
 Em {Ajustes}, {Grabación}, você escolhe o formato, a qualidade e a pasta. MKV, MP4, MOV, TS e FLV são salvos ao vivo. AVI, WebM, GIF, MP3, M4A, WAV, FLAC e OPUS são criados no final.
@@ -132,6 +141,7 @@ Em {Ajustes}, {Grabación}, você escolhe o formato, a qualidade e a pasta. MKV,
 - Deixe o codec em **H.264**. Kick, Twitch, TikTok e Facebook saem sempre em H.264, mesmo que você escolha outro.
 - Se um destino falhar, o erro fica escrito embaixo do nome. Os outros continuam.
 - Se uma plataforma cortar logo várias vezes, costuma ser a chave.
+- Em {Ajustes}, {Salida}, escolha {Personalizado} para pôr a resolução, os quadros e o bitrate que quiser. No fim, clique em {Guardar cambios}.
 
 ### Atraso para partidas competitivas
 

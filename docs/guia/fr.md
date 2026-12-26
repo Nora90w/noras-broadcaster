@@ -93,6 +93,15 @@ Twitch ne permet pas de montrer dans son direct le chat d'autres plateformes. L'
 
 Ouvre le menu {Paneles} et coche {Actividad}. C'est là qu'on les crée, et les gens participent en écrivant dans le chat. Pour les montrer en direct, ajoute le widget {Encuesta y sorteo}.
 
+### 6. Un compte à rebours qui change avec les dons
+
+1. Ajoute le widget {Reloj y cuenta atrás}, écris {Tiempo de la cuenta} et clique sur {Empezar}.
+2. Dans {Donaciones}, choisis {Suma tiempo} ou {Resta tiempo} et combien de secondes vaut chacun.
+3. Clique sur {Probar donación} pour voir ce qui se passerait. Ton vrai compte à rebours ne bouge pas.
+4. Dans {Conexión con tus canales}, vérifie que TikTok et Kick affichent {Conectado}. TikTok ne se connecte que pendant ton direct.
+
+Comptent les cadeaux TikTok, les Kicks et les abonnements Kick, ainsi que les abonnements, bits et Super Chats de Twitch et YouTube.
+
 ## Enregistrer
 
 Dans {Ajustes}, {Grabación}, tu choisis le format, la qualité et le dossier. MKV, MP4, MOV, TS et FLV sont enregistrés en temps réel. AVI, WebM, GIF, MP3, M4A, WAV, FLAC et OPUS sont créés à la fin.
@@ -132,6 +141,7 @@ Dans {Ajustes}, {Grabación}, tu choisis le format, la qualité et le dossier. M
 - Laisse le codec sur **H.264**. Kick, Twitch, TikTok et Facebook sortent toujours en H.264, même si tu en choisis un autre.
 - Si une destination échoue, son erreur reste écrite sous son nom. Les autres continuent.
 - Si une plateforme coupe tout de suite plusieurs fois, c'est en général la clé.
+- Dans {Ajustes}, {Salida}, choisis {Personalizado} pour mettre la résolution, les images par seconde et le débit que tu veux. À la fin, clique sur {Guardar cambios}.
 
 ### Retard pour les parties compétitives
 

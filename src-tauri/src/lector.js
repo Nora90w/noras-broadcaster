@@ -120,6 +120,56 @@
     if (x && !x.__nora) { x.__nora = true; x.click() } else caja.style.setProperty('display', 'none', 'important')
   }
   let queue = [], n = 0, first = true, dicho = ''
+  // ---- Regalos de TikTok. La página ya los trae leídos: se escuchan ahí, o se miran en las filas del chat si no se puede.
+  // Una racha llega muchas veces con la cuenta acumulada: solo vale lo que creció.
+  const rachas = new Map(), juntos = new Map(), mirados = new WeakMap()
+  let regalos = null
+  const regalo = (p, msg, callado) => {
+    const g = p?.gift ?? {}, u = p?.user ?? {}
+    const nombre = String(u.nickname || u.display_id || 'Alguien'), gid = String(p?.gift_id ?? g.id ?? g.name ?? '')
+    if (!gid) return
+    const racha = +g.type === 1, grupo = String(p.group_id || '').replace(/^0$/, ''), fin = +p.repeat_end === 1
+    const k = [u.id_str || u.id || nombre, gid, racha ? grupo : 'm' + (p.common?.msg_id || msg || Math.random())].join('|')
+    const van = Math.max(1, +p.repeat_count || 1), antes = rachas.get(k) ?? 0
+    // Sin grupo, la racha siguiente empieza de cero: se olvida al terminar.
+    if (fin && racha && !grupo) rachas.delete(k)
+    else rachas.set(k, Math.max(van, antes))
+    if (rachas.size > 3000) rachas.delete(rachas.keys().next().value)
+    if (callado || van <= antes) return
+    const j = juntos.get(k) ?? { nombre, que: String(g.name || 'regalo'), n: 0, monedas: +(g.diamond_count || g.coins || g.coin_count) || 1, desde: Date.now() }
+    j.n += van - antes
+    j.toque = Date.now()
+    juntos.set(k, j)
+  }
+  const alRegalo = (p, m) => { try { regalo(p, m?.msg_id) } catch {} }
+  /** Las propiedades de React de un elemento y de los que lo contienen. */
+  function* props(e, hasta) {
+    const k = e && Object.keys(e).find((x) => x.startsWith('__reactFiber'))
+    for (let f = k && e[k], i = 0; f && i < hasta; i++, f = f.return) if (f.memoizedProps) yield f.memoizedProps
+  }
+  const buscarRegalos = () => {
+    for (const e of [$(LISTA), $(ROWS)]) for (const p of props(e, 64)) {
+      const im = p.value?.imInstance
+      if (typeof im?.on !== 'function') continue
+      if (im !== regalos) { regalos?.off?.('GiftMessage', alRegalo); regalos = im; im.on('GiftMessage', alRegalo) }
+      return
+    }
+    if (regalos) return
+    for (const r of $$('[data-index]')) for (const e of [r, r.firstElementChild]) for (const { message: m } of props(e, 8)) {
+      if (m?.messageType !== 'GiftMessage' || !m.payload) continue
+      const k = m.msgId + '|' + m.payload.repeat_count
+      if (mirados.get(r) !== k) { mirados.set(r, k); regalo(m.payload, m.msgId, first) }
+      break
+    }
+  }
+  /** Una racha se cuenta en trozos: al parar un momento, o cada tres segundos si no para. */
+  const soltarRegalos = () => {
+    const ya = Date.now()
+    for (const [k, j] of juntos) if (ya - j.toque > 1200 || ya - j.desde > 3000) {
+      juntos.delete(k)
+      queue.push({ user: j.nombre.slice(0, 60), text: '', event: `regaló ${j.n} × ${j.que.slice(0, 60)}`, kind: 'moneda', amount: j.n * j.monedas })
+    }
+  }
   const seen = new WeakMap(), recent = []
   const scan = () => {
     const viejos = []
@@ -141,6 +191,7 @@
   }
   const listo = () => {
     setInterval(scan, 200)
+    if (site === 'TikTok') setInterval(() => { try { buscarRegalos(); soltarRegalos() } catch {} }, 500)
     setTimeout(() => (first = false), 8000)
     let e = 'cargando'
     const mirar = () => {

@@ -71,14 +71,21 @@ fn main() -> Result<(), slint::PlatformError> {
     }));
     // Hace falta contar los segundos solo si algo está en marcha, y medir el equipo solo si se ve.
     let reloj = slint::Timer::default();
-    let mut n = 0u32;
+    let (mut n, mut busca) = (0u32, menus::CADA);
     reloj.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
         n += 1;
         let mide = n % 3 == 1;
         if ventana::minimizada() {
             return;
         }
+        let buscar = n >= busca;
+        if buscar {
+            busca = n + menus::CADA;
+        }
         solo(move |a| {
+            if buscar {
+                menus::buscar_sola(a);
+            }
             if a.en_marcha("") {
                 paneles::reloj(a);
             }

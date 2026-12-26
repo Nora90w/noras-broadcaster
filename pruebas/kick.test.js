@@ -40,3 +40,21 @@ test('un canal que no existe lo dice y no insiste', async () => {
   await pausa(1200)
   assert.equal(n, 1); assert.equal(e, 'Ese canal de Kick no existe.')
 })
+test('escucha los Kicks y no cuenta dos veces lo mismo', async () => {
+  Falso.todos = []
+  const l = []
+  const fin = kick(async () => ({ sala: 7, canal: 9, url: 'wss://x', mensajes: [] }), { recibir() {}, estado() {}, suceso: (x) => l.push([x.clase, x.monto]), alFallar() {} }, Falso)
+  await pausa(5)
+  const s = Falso.todos[0], por = (channel, n, d) => s.onmessage({ data: JSON.stringify({ event: n, channel, data: JSON.stringify(d) }) })
+  s.onmessage({ data: '{"event":"pusher:connection_established","data":"{}"}' })
+  assert.deepEqual(s.enviado.map((x) => x.data.channel), ['chatrooms.7.v2', 'chatroom_7', 'channel_9'])
+  const kicks = { gift_transaction_id: 't1', sender: { username: 'Ana' }, gift: { name: 'Hell Yeah', amount: 100 } }, subs = { gifter_username: 'Ana', gifted_usernames: ['a', 'b'] }
+  por('channel_9', 'KicksGifted', kicks)
+  por('channel_9', 'KicksGifted', kicks)
+  por('channel_9', 'KicksGifted', { ...kicks, gift_transaction_id: 't2', gift: { amount: 1 } })
+  por('chatrooms.7.v2', 'App\\Events\\GiftedSubscriptionsEvent', subs)
+  por('chatroom_7', 'App\\Events\\GiftedSubscriptionsEvent', subs)
+  por('chatroom_7', 'App\\Events\\SubscriptionEvent', { username: 'Ana' }) // esta ya llega por la sala
+  fin()
+  assert.deepEqual(l, [['kicks', 100], ['kicks', 1], ['regalo', 2]])
+})

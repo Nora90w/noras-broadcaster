@@ -93,6 +93,15 @@ Twitch nie pozwala pokazywać na swojej transmisji czatu z innych platform. Apli
 
 Otwórz menu {Paneles} i zaznacz {Actividad}. Tam się je tworzy, a ludzie biorą udział, pisząc na czacie. Aby pokazać je na transmisji, dodaj widżet {Encuesta y sorteo}.
 
+### 6. Odliczanie, które zmienia się z darowiznami
+
+1. Dodaj widżet {Reloj y cuenta atrás}, wpisz {Tiempo de la cuenta} i kliknij {Empezar}.
+2. W sekcji {Donaciones} wybierz {Suma tiempo} lub {Resta tiempo} i ile sekund jest warta każda z nich.
+3. Kliknij {Probar donación}, aby zobaczyć, co by się stało. Prawdziwe odliczanie się nie zmienia.
+4. W {Conexión con tus canales} sprawdź, czy przy TikToku i Kicku widać {Conectado}. TikTok łączy się tylko, gdy jesteś na żywo.
+
+Liczą się prezenty z TikToka, Kicks i subskrypcje na Kicku oraz subskrypcje, bity i Super Chaty z Twitcha i YouTube.
+
 ## Nagrywanie
 
 W {Ajustes}, {Grabación} wybierasz format, jakość i folder. MKV, MP4, MOV, TS i FLV zapisują się na żywo. AVI, WebM, GIF, MP3, M4A, WAV, FLAC i OPUS powstają po zakończeniu.
@@ -132,6 +141,7 @@ W {Ajustes}, {Grabación} wybierasz format, jakość i folder. MKV, MP4, MOV, TS
 - Zostaw kodek **H.264**. Kick, Twitch, TikTok i Facebook zawsze dostają H.264, nawet jeśli wybierzesz inny.
 - Jeśli cel zawiedzie, jego błąd widać pod nazwą. Pozostałe działają dalej.
 - Jeśli platforma kilka razy od razu rozłącza, to zwykle wina klucza.
+- W {Ajustes}, {Salida} wybierz {Personalizado}, aby ustawić dowolną rozdzielczość, liczbę klatek i bitrate. Na koniec kliknij {Guardar cambios}.
 
 ### Opóźnienie w grach turniejowych
 

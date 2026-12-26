@@ -403,7 +403,7 @@ impl App {
         } else {
             d["estudio"].clone()
         };
-        let antiguas = sin_alertas(&mut doc);
+        let (antiguas, verdes) = (sin_alertas(&mut doc), sin_verde(&mut doc));
         completar(&mut doc, &self.carpeta);
         // La primera vez en esta ventana, el consumo queda a la vista bajo el chat.
         let estrena = doc["interfaz"]["pulida"] != true;
@@ -414,7 +414,7 @@ impl App {
             self.ver_panel("estadisticas", true);
         }
         self.listo = d["resumen"].si("listo");
-        if primera || antiguas {
+        if primera || antiguas || verdes {
             self.enviar();
         }
         if antiguas {
@@ -422,9 +422,7 @@ impl App {
         }
         self.al_cambiar();
         self.centro("estado", json!({}));
-        if self.ui("buscar_version") {
-            self.pedir("buscar_version", json!({}), |a, r| a.nueva = r.ok().filter(Value::is_object));
-        }
+        crate::menus::buscar_sola(self);
         crate::ajustes::ofrecer_voces(self);
         if self.ui("ver_estadisticas") && self.oculto("estadisticas") {
             self.ver_panel("estadisticas", true);
@@ -452,6 +450,15 @@ impl App {
     pub fn evento(&mut self, ev: &str, v: Value) {
         match ev {
             "doc" => self.doc = v,
+            // Solo la marcha de los relojes: así una donación no borra lo que se está editando.
+            "reloj" => {
+                for f in lista(&mut self.doc, "fuentes") {
+                    if let (Some(m), Some(a)) = (v[f["id"].as_str().unwrap_or("")].as_object(), f["ajustes"].as_object_mut()) {
+                        MARCHA.iter().for_each(|k| drop(a.remove(*k)));
+                        a.extend(m.clone());
+                    }
+                }
+            }
             "motor" => self.del_motor(v),
             "mensaje" => {
                 self.mensajes.push_back(v);

@@ -1,8 +1,8 @@
 <script>
   // Panel de la derecha: lo que se esté editando, sin tapar la vista previa.
   import { app, cambio, ajuste, avisar, fuente, lienzoActual, uid } from '../nucleo/estado.svelte.js'
-  import { elegido, renombrar, moverEn, menu, colocar } from '../nucleo/acciones.svelte.js'
-  import { SITIOS, codecPara } from '../nucleo/documento.js'
+  import { elegido, renombrar, moverEn, menu, colocar, estiloDeTexto } from '../nucleo/acciones.svelte.js'
+  import { SITIOS, codecPara, estilos } from '../nucleo/documento.js'
   import { t } from '../nucleo/idioma.svelte.js'
   import Formulario from './Formulario.svelte'
   import Web from './Web.svelte'
@@ -58,6 +58,11 @@
     {#if p.clase === 'propiedades' && f}
       {@const uno = e?.fuente === f.id ? e : null}
       <label class="campo">{t('Nombre')}<input type="text" value={uno?.nombre || f.nombre} oninput={(v) => renombrar(uno, f, v.target.value)} /></label>
+      {#if f.tipo.startsWith('text_')}
+        {@const mov = f.filtros.find((x) => x.id === 'mov-' + f.id && x.on !== false)}
+        <label class="campo">{t('Estilo')}<select value="" onchange={(v) => { estiloDeTexto(f.id, v.target.value); v.target.value = '' }}><option value="" disabled>{t('Cambiar el estilo')}</option>{#each estilos(app.sistema).filter((x) => !x.nuevo) as x}<option value={x.id}>{t(x.nombre)}</option>{/each}</select></label>
+        {#if mov}<label class="campo">{t('Velocidad del movimiento')}<input type="range" min="-400" max="400" step="10" value={mov.ajustes.speed_x ?? 0} oninput={(v) => cambio(() => (mov.ajustes.speed_x = +v.target.value), mov.id)} /></label>{/if}
+      {/if}
       {#if f.tipo === 'web'}<Web {f} />{:else}<Formulario pedir={{ fuente: f.id }} guardar={(k, v) => cambio(() => (f.ajustes[k] = v), k + f.id)} />{/if}
       {#if tipo?.imagen && f.tipo !== 'web'}
         <label class="campo">{t('Viveza de los colores')} {Math.round((color?.on ? color.ajustes.saturation ?? 0 : 0) * 100)} %<input type="range" min="0" max="100" step="5" value={(color?.on ? color.ajustes.saturation ?? 0 : 0) * 100} oninput={(v) => viveza(+v.target.value)} /></label>

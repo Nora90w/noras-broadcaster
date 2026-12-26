@@ -93,6 +93,15 @@ Twitch, kendi yayınında başka platformların sohbetini göstermeye izin verme
 
 {Paneles} menüsünü aç ve {Actividad} seçeneğini işaretle. Orada oluşturulur, insanlar sohbete yazarak katılır. Yayında göstermek için {Encuesta y sorteo} widget'ını ekle.
 
+### 6. Bağışlarla değişen geri sayım
+
+1. {Reloj y cuenta atrás} widget'ını ekle, {Tiempo de la cuenta} değerini yaz ve {Empezar} düğmesine bas.
+2. {Donaciones} bölümünde {Suma tiempo} veya {Resta tiempo} seç ve her birinin kaç saniye ettiğini yaz.
+3. Ne olacağını görmek için {Probar donación} düğmesine bas. Gerçek geri sayımın değişmez.
+4. {Conexión con tus canales} bölümünde TikTok ve Kick için {Conectado} yazdığına bak. TikTok yalnızca sen canlı yayındayken bağlanır.
+
+TikTok hediyeleri, Kicks ve Kick abonelikleri ile Twitch ve YouTube'daki abonelikler, bitler ve Super Chat'ler sayılır.
+
 ## Kaydetmek
 
 {Ajustes}, {Grabación} bölümünde biçimi, kaliteyi ve klasörü seçersin. MKV, MP4, MOV, TS ve FLV canlı kaydedilir. AVI, WebM, GIF, MP3, M4A, WAV, FLAC ve OPUS bitince oluşturulur.
@@ -132,6 +141,7 @@ Twitch, kendi yayınında başka platformların sohbetini göstermeye izin verme
 - Kodeki **H.264** olarak bırak. Kick, Twitch, TikTok ve Facebook başka bir şey seçsen de her zaman H.264 ile yayınlanır.
 - Bir hedef hata verirse hatası adının altında yazılı kalır. Diğerleri sürer.
 - Bir platform birkaç kez hemen keserse sorun genelde anahtardır.
+- İstediğin çözünürlük, kare hızı ve bit hızı için {Ajustes}, {Salida} içinde {Personalizado} seç. Bitince {Guardar cambios} düğmesine bas.
 
 ### Rekabetçi maçlar için gecikme
 

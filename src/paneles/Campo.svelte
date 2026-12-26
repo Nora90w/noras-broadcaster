@@ -1,6 +1,7 @@
 <script>
   // Un campo del formulario que declara el motor. Se dibuja a sí mismo dentro de los grupos.
   import Yo from './Campo.svelte'
+  import { app } from '../nucleo/estado.svelte.js'
   import { t } from '../nucleo/idioma.svelte.js'
   let { c, valores, poner, pulsar } = $props()
   const v = $derived(valores[c.clave])
@@ -52,11 +53,13 @@
     {:else if c.clase === 'archivo'}
       <div class="fila"><input {id} type="text" value={v ?? ''} onchange={(e) => poner(c.clave, e.target.value)} /><button aria-label={t('Buscar')} onclick={async () => { const r = await elegir(false); if (r) poner(c.clave, r[0]) }}>{t('Buscar')}</button></div>
     {:else if c.clase === 'letra'}
-      <div class="fila"><input {id} type="text" value={v?.face ?? ''} onchange={(e) => poner(c.clave, { ...v, face: e.target.value })} /><input type="number" class="chico" min="6" max="600" aria-label={t('Tamaño')} title={t('Tamaño')} value={v?.size ?? 64} onchange={(e) => poner(c.clave, { ...v, size: +e.target.value })} />
-        <button aria-pressed={!!((v?.flags ?? 0) & 1)} title={t('Negrita')} onclick={() => { const f = (v?.flags ?? 0) ^ 1; poner(c.clave, { ...v, flags: f, style: f & 1 ? 'Bold' : 'Regular' }) }}><b>N</b></button></div>
+      <div class="fila"><input {id} type="text" list="{id}f" value={v?.face ?? ''} onchange={(e) => poner(c.clave, { ...v, face: e.target.value })} /><input type="number" class="chico" min="6" max="600" aria-label={t('Tamaño')} title={t('Tamaño')} value={v?.size ?? 64} onchange={(e) => poner(c.clave, { ...v, size: +e.target.value })} />
+        <button aria-pressed={!!((v?.flags ?? 0) & 1)} title={t('Negrita')} onclick={() => { const f = (v?.flags ?? 0) ^ 1; poner(c.clave, { ...v, flags: f, style: f & 1 ? 'Bold' : 'Regular' }) }}><b>N</b></button><datalist id="{id}f">{#each app.tipos.letras ?? [] as l}<option value={l}></option>{/each}</datalist></div>
     {:else if c.clase === 'varios'}
       {#each lista as x, i}<div class="fila"><span class="corta crece" title={x.value ?? x}>{(x.value ?? x).split(/[\\/]/).pop()}</span><button class="icono" aria-label={t('Quitar')} onclick={() => poner(c.clave, lista.filter((_, j) => j !== i))}>×</button></div>{/each}
       <button {id} onclick={async () => { const r = await elegir(true); if (r) poner(c.clave, [...lista, ...r.map((value) => ({ value, hidden: false, selected: false }))]) }}>{t('Agregar archivos')}</button>
+    {:else if c.clave === 'letra'}
+      <input {id} type="text" list="{id}f" value={v ?? ''} onchange={(e) => poner(c.clave, e.target.value)} /><datalist id="{id}f">{#each app.tipos.letras ?? [] as l}<option value={l}></option>{/each}</datalist>
     {:else if c.modo === 'largo'}
       <textarea {id} rows="4" value={v ?? ''} oninput={(e) => poner(c.clave, e.target.value)}></textarea>
     {:else}

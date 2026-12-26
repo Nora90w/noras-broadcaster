@@ -430,3 +430,34 @@ La app deja de traer el motor de OBS (libobs). Todo pasa por `nora-nucleo`. Si a
 La voz lee sus modelos desde el disco (formato ORT, `mmap`) en vez de copiarlos a la memoria. La primera vez los convierte en un proceso aparte, en 1 s aquí.
 
 Sin probar: esta versión en un Windows real, tarjetas AMD e Intel, y una cámara.
+
+## Actualizar desde la app (para la versión siguiente a la 1.0.4)
+
+La app busca sola al abrir y cada 6 horas, menos durante un directo o una grabación, y ofrece «Actualizar a la …» en un aviso y arriba. El motor se cierra recién al abrir el instalador.
+
+| Prueba | Dónde | Resultado |
+|---|---|---|
+| Aviso y botón con la ventana real, y un instalador que no sirve | Linux | Lo dice y la app sigue, con el motor en marcha |
+| La app real recibe un archivo alterado | Wine, ventana simulada | No lo instala: falla la firma y la app sigue abierta |
+| La app real recibe el parche de la 1.0.3 a la 1.0.4 | Wine, ventana simulada | Baja, se cierra sola y queda la 1.0.4 completa (404 archivos) |
+
+Sin probar: el botón en un Windows real. En Wine la app no se vuelve a abrir sola; en la laptop, el mismo instalador con las mismas opciones sí la abrió.
+
+## Versión 1.0.5: salida a medida, cuenta atrás con donaciones y estilos de texto (25 de diciembre de 2026)
+
+| Prueba | Dónde | Resultado |
+|---|---|---|
+| Escribir 1366 × 768 y 5300 kbps, y pulsar Guardar con el cursor todavía en la casilla | Linux, las dos ventanas | Se guarda todo junto y las escenas se acomodan |
+| Directo a un servidor RTMP local, 1600 × 900, 60 fps y 4200 kbps | Linux | 832 cuadros a 60,0 fps, ninguno separado más de 17 ms, 4207 kbps |
+| Cuenta atrás recién agregada | Linux | Se ve con su tiempo. Antes quedaba vacía hasta empezarla |
+| 100 Kicks y dos suscripciones regaladas desde un Kick simulado, y una suscripción restando | Linux | +100 s, +120 s y −60 s en la cuenta |
+| Racha de rosas y una galaxia en una página de TikTok simulada | Chromium | 5 y 1000 monedas, sin contar dos veces |
+| Siete de los estilos de texto | Linux | Entran en la escena y se ven |
+| Estilos de texto con el motor de Windows | Wine | Correcto salvo «Vertical», que Wine no dibuja. Se corrigió que un texto con borde podía perder la última letra |
+| Instalar la 1.0.4 y encima el parche o el instalador completo de la 1.0.5 | Wine | Los dos dejan los mismos 404 archivos. El parche pesa 9,8 MB |
+| Cuenta atrás corregida (sin fondo verde, vista previa que suma al elegir, conexión de cada canal y última donación) | App abierta en Linux, Kick simulado, las dos ventanas | Un reloj con el verde de fábrica se abre sin fondo; «Con fondo» lo pone gris oscuro; 100 Kicks suman o restan 01:40 en la prueba y, al llegar por el Kick simulado, en la cuenta de verdad. Sin probar: regalos reales de TikTok |
+| Silenciar al bot y volver a activarlo: en reposo, mientras habla con cuatro en espera, con mensajes que llegan callado y pulsando rápido | App abierta en Linux, Kick simulado | Lee el primer mensaje que llega después de activarlo, en unas 3 centésimas de segundo. Lo que llegó callado no se lee |
+| El sonido nuevo de Windows: cortar a la mitad y tocar el siguiente, 5 veces | Wine, con una salida de sonido simulada | Se corta al momento y el siguiente suena entero. Falta oírlo en un Windows real |
+| Pruebas de la app: 56 de JavaScript, 31 de Rust y 6 de la ventana; `todo.py` del motor | Linux | Correcto |
+
+Sin probar: regalos en un directo real de TikTok (dependen de cómo TikTok arma su página), Kicks en un canal real, y esta versión en un Windows real. La ventana de antes (web) se congeló una vez en Linux al cerrar un menú con Escape; no se repitió en cinco intentos.

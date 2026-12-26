@@ -93,6 +93,15 @@ Twitch tidak mengizinkan chat platform lain tampil di siarannya. Aplikasi member
 
 Buka menu {Paneles} dan centang {Actividad}. Di situ polling dan undian dibuat, dan orang ikut dengan menulis di chat. Untuk menampilkannya di siaran, tambahkan widget {Encuesta y sorteo}.
 
+### 6. Hitung mundur yang berubah karena donasi
+
+1. Tambahkan widget {Reloj y cuenta atrás}, isi {Tiempo de la cuenta}, lalu tekan {Empezar}.
+2. Di {Donaciones}, pilih {Suma tiempo} atau {Resta tiempo} dan berapa detik nilai masing-masing.
+3. Tekan {Probar donación} untuk melihat apa yang akan terjadi. Hitung mundurmu yang asli tidak bergerak.
+4. Di {Conexión con tus canales}, pastikan TikTok dan Kick bertuliskan {Conectado}. TikTok hanya terhubung saat kamu sedang live.
+
+Yang dihitung: hadiah TikTok, Kicks dan langganan Kick, serta langganan, bit, dan Super Chat dari Twitch dan YouTube.
+
 ## Merekam
 
 Di {Ajustes}, {Grabación}, kamu memilih format, kualitas, dan folder. MKV, MP4, MOV, TS, dan FLV disimpan langsung. AVI, WebM, GIF, MP3, M4A, WAV, FLAC, dan OPUS dibuat setelah selesai.
@@ -132,6 +141,7 @@ Di {Ajustes}, {Grabación}, kamu memilih format, kualitas, dan folder. MKV, MP4,
 - Biarkan codec di **H.264**. Kick, Twitch, TikTok, dan Facebook selalu memakai H.264 walau kamu memilih yang lain.
 - Kalau satu tujuan gagal, kesalahannya tertulis di bawah namanya. Yang lain tetap jalan.
 - Kalau sebuah platform langsung memutus beberapa kali, biasanya karena kuncinya.
+- Di {Ajustes}, {Salida}, pilih {Personalizado} untuk memasang resolusi, frame, dan bitrate sesukamu. Setelah selesai, tekan {Guardar cambios}.
 
 ### Jeda untuk pertandingan kompetitif
 

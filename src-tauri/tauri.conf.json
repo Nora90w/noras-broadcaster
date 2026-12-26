@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Nora's Broadcaster",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "identifier": "app.norasbroadcaster",
   "build": {
     "frontendDist": "../dist",

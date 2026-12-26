@@ -3,6 +3,7 @@
 use crate::codificar::{self, Calidad};
 use crate::macros;
 use crate::motor::Motor;
+use crate::reloj;
 use crate::store;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -152,8 +153,16 @@ impl Estudio {
         json!({ "listo": self.listo.load(Relaxed), "salidas": salidas, "tipos": *self.tipos.lock().unwrap() })
     }
     /// Recibe el documento de la interfaz. Se manda al motor enseguida y al disco un momento después.
-    pub fn cambiar(self: &Arc<Self>, doc: Value) -> Result<(), String> {
-        *self.doc.lock().unwrap() = doc;
+    pub fn cambiar(self: &Arc<Self>, mut doc: Value) -> Result<(), String> {
+        {
+            let mut d = self.doc.lock().unwrap();
+            reloj::conservar(&d, &mut doc);
+            *d = doc;
+        }
+        self.publicar()
+    }
+    /// Lleva el documento al disco, al motor y a la hoja.
+    fn publicar(self: &Arc<Self>) -> Result<(), String> {
         let v = self.version.fetch_add(1, Relaxed) + 1;
         let me = self.clone();
         std::thread::spawn(move || {
@@ -179,6 +188,40 @@ impl Estudio {
             e("doc", &d);
         }
         Ok(())
+    }
+
+    /// Los relojes se mueven dentro del candado: una donación no puede perderse por un cambio de la ventana.
+    fn relojes(self: &Arc<Self>, d: &Value) -> Result<Value, String> {
+        let ahora = chrono::Utc::now().timestamp_millis() as f64;
+        let marcha = {
+            let mut doc = self.doc.lock().unwrap();
+            if let Some(l) = d["sucesos"].as_array() {
+                if !reloj::donaciones(&mut doc, l, ahora) {
+                    return Ok(Value::Null);
+                }
+            } else {
+                let f = find(&mut doc, "fuentes", s(d, "id")).filter(|f| reloj::es(f)).ok_or("Esa fuente no es un reloj.")?;
+                // La prueba solo dice cuánto cambiaría: el reloj de verdad no se toca. Sin transmitir ni grabar, también se ve un momento en la escena.
+                if s(d, "hace") == "probar" {
+                    let mut a = f["ajustes"].clone();
+                    // La ventana puede acabar de elegir sumar o restar y no haberlo mandado todavía.
+                    if d["donar"].is_string() {
+                        a["donar"] = d["donar"].clone();
+                    }
+                    let ms = reloj::cambia(&a, s(d, "clase"), n(d, "monto", 0.0));
+                    drop(doc);
+                    if ms != 0.0 && !self.en_marcha("directo:") && !self.en_marcha("grabar:") {
+                        self.emitir("reloj-prueba", &json!({ "id": d["id"], "ms": ms, "en": ahora }));
+                    }
+                    return Ok(ms.into());
+                }
+                reloj::ordenar(&mut f["ajustes"], s(d, "hace"), d, ahora)?;
+            }
+            reloj::marcha(&doc)
+        };
+        self.publicar()?;
+        self.emitir("reloj", &marcha);
+        Ok(Value::Null)
     }
 
     /// Avisos del motor. Corre en el hilo que lee sus respuestas: aquí no se le puede preguntar nada.
@@ -467,6 +510,7 @@ impl Estudio {
                 let id = list(&doc, "macros").find(|m| m["id"] == d["id"] || (d["nombre"].is_string() && m["nombre"] == d["nombre"])).map(|m| s(m, "id")).ok_or("Esa macro no existe.")?;
                 macros::correr(self, id)?
             }
+            "reloj" => return self.relojes(d),
             "mudo" => {
                 let id = d["fuente"].as_str().map(String::from).or_else(|| microfono(&doc)).ok_or("No hay ningún micrófono en tus fuentes.")?;
                 self.editar(|x| {

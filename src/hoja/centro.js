@@ -18,7 +18,10 @@ const bot = () => c.chat?.bot ?? {}
 export async function empezar() {
   const poner = (d) => {
     document.documentElement.lang = d.idioma || 'es'
+    // Apagar la voz también corta lo que esté diciendo, venga del botón, de los ajustes o de otra parte.
+    const leia = c.chat?.bot?.leer
     c.chat = d.chat
+    if (leia && !bot().leer) callar()
     const k = JSON.stringify([bot().bloquear, bot().permitir])
     if (k !== clave) { clave = k; malo = makeFilter(lista(bot().bloquear), lista(bot().permitir)) }
     conectar()
@@ -138,10 +141,23 @@ function ejecutar(k) {
   if (k.hace === 'decir') { const s = k.dato.replaceAll('{usuario}', k.user).replaceAll('{texto}', k.texto); if (!malo(s)) hablar(s, k.from, k.dato.replaceAll('{usuario}', '').replaceAll('{texto}', k.texto)) }
   else if (k.hace) invoke('accion', { nombre: k.hace, datos: k.dato ? { [k.hace === 'escena' ? 'escena' : k.hace === 'macro' ? 'id' : 'fuente']: k.dato } : {} }).catch(() => {})
 }
+/** Las donaciones mueven la cuenta atrás. Se juntan un momento: cien rosas seguidas son un solo cambio. */
+let donado = [], espera = 0
+function contarDonacion({ clase, monto, user, texto, from }) {
+  if (clase === 'raid') return
+  donado.push({ clase, monto: +monto || 0, user, texto, from })
+  espera ||= setTimeout(() => {
+    const sucesos = donado
+    donado = []; espera = 0
+    invoke('accion', { nombre: 'reloj', datos: { sucesos } }).catch(() => {})
+  }, 800)
+}
 export function suceso(e) {
   if (malo(e.user) || malo(e.texto ?? '')) e = { ...e, user: 'Alguien', texto: malo(e.texto ?? '') ? '' : e.texto }
   emit('suceso', e)
-  if (bot().leer && bot().eventos) hablar(`${e.user} ${e.texto}`, e.from, e.texto) // el idioma lo da el texto, no el nombre
+  if (!e.prueba) contarDonacion(e)
+  // Los regalos de TikTok mueven la cuenta atrás, pero el bot no los lee: serían demasiados.
+  if (bot().leer && bot().eventos && e.clase !== 'moneda') hablar(`${e.user} ${e.texto}`, e.from, e.texto) // el idioma lo da el texto, no el nombre
 }
 
 export function hablar(t, sitio, cuerpo, id) { decir(t, bot(), (e) => emit('motor', { ev: 'error', texto: `El bot no pudo hablar: ${e}` }), sitio, cuerpo, id) }

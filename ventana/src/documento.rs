@@ -60,6 +60,17 @@ pub fn encima(v: &mut Value, otro: Value) {
     }
 }
 
+/// Lo que cambia mientras corre un reloj. Igual que en reloj.rs: solo lo mueve la app.
+pub const MARCHA: [&str; 4] = ["hasta", "quedan", "desde", "van"];
+/// Lo que puede cambiar la cuenta atrás: clave, nombre y segundos de fábrica. Los mismos que en reloj.rs.
+pub const VALEN: [(&str, &str, f64); 5] = [("s_moneda", "Cada moneda de TikTok", 1.), ("s_kick", "Cada Kick", 1.), ("s_sub", "Cada suscripción o miembro", 60.), ("s_bits", "Cada 100 bits", 60.), ("s_super", "Cada Super Chat", 60.)];
+/// Donaciones para probar la cuenta atrás: plataforma, nombre, clase y cantidad.
+pub const DONACIONES: [(&str, &str, &str, f64); 13] = [
+    ("TikTok", "Rosa (1 moneda)", "moneda", 1.), ("TikTok", "TikTok (1 moneda)", "moneda", 1.), ("TikTok", "Perfume (20 monedas)", "moneda", 20.), ("TikTok", "Dona (30 monedas)", "moneda", 30.), ("TikTok", "Galaxia (1000 monedas)", "moneda", 1000.),
+    ("Kick", "10 Kicks", "kicks", 10.), ("Kick", "100 Kicks", "kicks", 100.), ("Kick", "Suscripción", "sub", 1.), ("Kick", "5 suscripciones regaladas", "regalo", 5.),
+    ("Twitch", "Suscripción", "sub", 1.), ("Twitch", "100 bits", "bits", 100.), ("YouTube", "Miembro", "miembro", 1.), ("YouTube", "Super Chat", "superchat", 1.),
+];
+
 pub struct Sitio {
     pub nombre: &'static str,
     pub url: &'static str,
@@ -121,6 +132,12 @@ pub fn espacio_retraso(d: &Value) -> (f64, f64) {
         disco += (m - 64.0).max(0.0);
     }
     (ram, disco)
+}
+/// Milisegundos como 05:00 o 01:05:00.
+pub fn reloj(ms: f64) -> String {
+    let s = (ms.max(0.0) / 1000.0).ceil() as i64;
+    let corto = format!("{:02}:{:02}", s / 60 % 60, s % 60);
+    if s >= 3600 { format!("{:02}:{corto}", s / 3600) } else { corto }
 }
 /// Segundos como 4:05.
 pub fn minutos(s: f64) -> String {
@@ -235,6 +252,25 @@ pub fn sin_alertas(d: &mut Value) -> bool {
     }
     hubo
 }
+/// Antes los relojes nacían con un fondo verde. Una sola vez, a los que siguen como vinieron se les quita; los elegidos a mano no cambian.
+pub fn sin_verde(d: &mut Value) -> bool {
+    if d["interfaz"]["sin_verde"] == true {
+        return false;
+    }
+    let mut hubo = false;
+    for f in d["fuentes"].as_array_mut().into_iter().flatten() {
+        let a = &mut f["ajustes"];
+        if a["clase"].is_string() && a["fondo"] == "#0e2316" && a["opacidad"] == 0.9 {
+            a["fondo"] = "#111111".into();
+            if a["clase"] == "reloj" {
+                a["opacidad"] = 0.into();
+            }
+            hubo = true;
+        }
+    }
+    encima(&mut d["interfaz"], json!({ "sin_verde": true }));
+    hubo
+}
 /// Pone los valores de fábrica que falten, sin tocar los que ya están.
 fn debajo(v: &mut Value, base: Value) {
     if !v.is_object() {
@@ -291,6 +327,36 @@ pub fn texto(windows: bool, t: &str, tam: u32) -> Value {
     }
     v
 }
+/// Los estilos de texto que se pueden agregar. Los comparte con la ventana web.
+pub fn estilos(win: bool) -> impl Iterator<Item = &'static Value> {
+    static L: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let l = L.get_or_init(|| serde_json::from_str(include_str!("../../src/nucleo/estilos.json")).expect("estilos.json"));
+    l.as_array().unwrap().iter().filter(move |e| win || e["solo"] != "windows")
+}
+/// Lo que cambia un estilo. Lo demás (lo que dice, la letra, el archivo) es de la persona.
+const LOOK: [&str; 20] = ["gap", "color", "opacity", "gradient", "gradient_color", "gradient_opacity", "color1", "color2", "bk_color", "bk_opacity", "bk_margin", "bk_round", "outline", "outline_size", "outline_color", "outline_opacity", "glow", "glow_color", "drop_shadow", "vertical"];
+pub fn con_estilo(win: bool, a: &mut Value, e: &Value) {
+    // El motor guarda el color al revés: azul, verde, rojo.
+    let tono = |s: &str| { let n = u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xffffff); (n & 0xff) << 16 | n & 0xff00 | n >> 16 };
+    if let Some(m) = a.as_object_mut() {
+        LOOK.iter().for_each(|k| drop(m.remove(*k)));
+    }
+    let arriba = tono(e.s("arriba"));
+    let abajo = e["abajo"].as_str().map(tono);
+    encima(a, if win { json!({ "color": arriba, "gradient": abajo.is_some(), "gradient_color": abajo.unwrap_or(arriba) }) } else { json!({ "color1": arriba | 0xff000000, "color2": abajo.unwrap_or(arriba) | 0xff000000 }) });
+    for (k, v) in e["ajustes"].as_object().into_iter().flatten() {
+        a[k] = v.as_str().map_or_else(|| v.clone(), |s| json!(tono(s)));
+    }
+}
+/// Pone o quita el movimiento de un texto: es un filtro como los demás.
+pub fn con_movimiento(f: &mut Value, e: &Value, ancho: f64, nombre: String) {
+    let id = format!("mov-{}", f.s("id"));
+    let l = lista(f, "filtros");
+    l.retain(|x| x["id"] != id);
+    if e.n("corre") != 0.0 {
+        l.push(json!({ "id": id, "tipo": "scroll_filter", "nombre": nombre, "on": true, "ajustes": { "speed_x": e["corre"], "speed_y": 0, "loop": true, "limit_cx": true, "cx": num(ancho) } }));
+    }
+}
 pub fn nuevo(win: bool) -> Value {
     let sonido = |id: &str, t: &str, n: &str| json!({ "id": id, "tipo": t, "nombre": n, "ajustes": { "device_id": "default" }, "global": true, "filtros": [], "audio": { "volumen": 1, "pistas": 1 } });
     let mut llena = elemento("pantalla", 0., 0., 1080., 1920.);
@@ -310,15 +376,18 @@ pub fn nuevo(win: bool) -> Value {
         ],
     })
 }
+/// La misma forma con otro alto (el lado corto).
+pub fn con_alto(w: f64, h: f64, alto: f64) -> (f64, f64) {
+    let k = alto / w.min(h).max(1.0);
+    ((w * k / 4.0).round() * 4.0, (h * k / 2.0).round() * 2.0)
+}
 /// Cambia el tamaño de un lienzo y lleva todo lo que tiene a la nueva escala. Con `alto` se conserva la forma.
 pub fn medir_lienzo(d: &mut Value, id: &str, alto: f64, w: f64, h: f64) {
     let Some(l) = por_id_mut(lista(d, "lienzos"), id) else { return };
     let (w0, h0) = (l.n("w"), l.n("h"));
     let (mut w, mut h) = (w, h);
     if alto > 0.0 {
-        let k = alto / w0.min(h0);
-        w = (w0 * k / 4.0).round() * 4.0;
-        h = (h0 * k / 2.0).round() * 2.0;
+        (w, h) = con_alto(w0, h0, alto);
     }
     let (w, h) = (w.round().clamp(64.0, 8192.0), h.round().clamp(64.0, 8192.0));
     l["w"] = num(w);

@@ -1,7 +1,7 @@
 // Encuestas, sorteos, comandos y eventos: reglas puras, sin ventanas, para poder probarlas.
-export const EVENTOS = { sub: 'Suscripción', regalo: 'Suscripciones regaladas', bits: 'Bits', raid: 'Raid', miembro: 'Miembro', superchat: 'Super Chat' }
-/** Lo que llega por el chat de cada plataforma, para el bot y el panel Actividad. TikTok solo da mensajes. */
-export const POR_SITIO = { Twitch: ['sub', 'regalo', 'bits', 'raid'], Kick: ['sub', 'regalo', 'raid'], YouTube: ['miembro', 'superchat'] }
+export const EVENTOS = { sub: 'Suscripción', regalo: 'Suscripciones regaladas', bits: 'Bits', raid: 'Raid', miembro: 'Miembro', superchat: 'Super Chat', kicks: 'Kicks', moneda: 'Regalo' }
+/** Lo que llega por el chat de cada plataforma, para el bot y el panel Actividad. El bot no lee los regalos de TikTok. */
+export const POR_SITIO = { Twitch: ['sub', 'regalo', 'bits', 'raid'], Kick: ['kicks', 'sub', 'regalo', 'raid'], YouTube: ['miembro', 'superchat'], TikTok: ['moneda'] }
 export const nuevaEncuesta = (pregunta, opciones, segundos) => ({ pregunta, opciones: opciones.map((texto) => ({ texto, votos: 0 })), votantes: {}, fin: segundos ? Date.now() + segundos * 1000 : 0, abierta: true })
 /** Un voto por persona: escribir el número o el texto exacto. Se puede cambiar de opinión. */
 export function votar(e, m) {

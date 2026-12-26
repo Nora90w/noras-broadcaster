@@ -78,9 +78,6 @@ impl App {
     }
     /// Crea una fuente y la pone en la escena. Los micrófonos y salidas de sonido quedan para todas las escenas.
     pub fn agregar_fuente(&mut self, tipo: &str, mut ajustes: Value, nombre: &str) {
-        if tipo.starts_with("text_") {
-            ajustes = texto(self.windows(), &t("Escribe aquí"), 96);
-        }
         let (tipo, nombre) = (tipo.to_string(), if nombre.is_empty() { self.info(tipo).s("nombre").to_string() } else { nombre.to_string() });
         // Llena las listas que el motor deja en blanco (pantalla, cámara, ventana) con la primera opción real.
         self.motor("opciones", json!({ "tipo": tipo, "ajustes": ajustes }), move |a, r| {
@@ -95,6 +92,33 @@ impl App {
             }
             a.poner_fuente(&tipo, ajustes, &nombre);
         });
+    }
+    /// Agrega un texto con uno de los estilos de `estilos.json`.
+    pub fn agregar_texto(&mut self, e: &Value) {
+        let win = self.windows();
+        let mut a = json!({ "text": t("Escribe aquí"), "font": { "face": if win { "Segoe UI" } else { "Sans" }, "size": e["tam"], "style": "Bold", "flags": 1 } });
+        con_estilo(win, &mut a, e);
+        if e["id"] == "archivo" {
+            a[if win { "read_from_file" } else { "from_file" }] = true.into();
+        }
+        // El nombre exacto lo pone el motor: lleva su número de versión.
+        let Some(tipo) = self.tipos.l("fuentes").iter().map(|x| x.s("tipo")).find(|x| x.starts_with("text_")).map(str::to_string) else { return };
+        self.poner_fuente(&tipo, a, &if e["id"] == "normal" { t("Texto") } else { format!("{} ({})", t("Texto"), t(e.s("nombre")).to_lowercase()) });
+        let (id, w) = (self.panel.as_ref().map(|p| p.id.clone()).unwrap_or_default(), self.lienzo_actual().n("w"));
+        self.a_estilo(&id, e, w);
+    }
+    fn a_estilo(&mut self, id: &str, e: &Value, ancho: f64) {
+        let nombre = t("En movimiento");
+        self.ajuste(|d| if let Some(f) = por_id_mut(lista(d, "fuentes"), id) { con_movimiento(f, e, ancho, nombre) });
+    }
+    /// Cambia el aspecto de un texto que ya está puesto. Lo que dice y su letra se quedan.
+    pub fn estilo_de_texto(&mut self, id: &str, cual: &str) {
+        let win = self.windows();
+        let Some(e) = estilos(win).find(|e| e["id"] == cual) else { return };
+        let w = self.lienzo_actual().n("w");
+        self.a_fuente("", id, |f| con_estilo(win, &mut f["ajustes"], e));
+        self.a_estilo(id, e, w);
+        self.formas.olvidar_formularios();
     }
     fn poner_fuente(&mut self, tipo: &str, ajustes: Value, nombre: &str) {
         let (id, l, esc) = (uid(), self.lienzo_actual().clone(), self.escena_vista().s("id").to_string());
