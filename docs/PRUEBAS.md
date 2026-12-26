@@ -461,3 +461,16 @@ Sin probar: el botón en un Windows real. En Wine la app no se vuelve a abrir so
 | Pruebas de la app: 56 de JavaScript, 31 de Rust y 6 de la ventana; `todo.py` del motor | Linux | Correcto |
 
 Sin probar: regalos en un directo real de TikTok (dependen de cómo TikTok arma su página), Kicks en un canal real, y esta versión en un Windows real. La ventana de antes (web) se congeló una vez en Linux al cerrar un menú con Escape; no se repitió en cinco intentos.
+
+## Versión 1.0.6: el bot lee aunque otra parte falle (26 de diciembre de 2026)
+
+El bot no leía en el equipo de otra persona. No se sabe todavía cuál fue la causa ahí; estas son las que se hallaron y se corrigieron.
+
+| Prueba | Dónde | 1.0.5 | 1.0.6 |
+| --- | --- | --- | --- |
+| Perfil nuevo, Kick simulado, dos mensajes | Wine | Habla | Habla |
+| Lo mismo, con el motor de video sin abrir | Wine | Mudo: el chat no se conecta | Habla |
+| Una voz que nunca contesta | Prueba de código | Esperaba 90 s por mensaje | A los 12 s lee con otra y la descansa un minuto |
+| Instalar encima de la 1.0.4 y de la 1.0.5 con el parche | Wine | | 403 de 403 archivos, configuración igual |
+
+El control remoto con el puerto ocupado también cortaba el chat al abrir: corregido leyendo el código, sin prueba propia. `registros/bot.txt` guarda si cada chat conecta, cuántos mensajes llegan y se leen, y los errores de la voz; nunca los mensajes ni los nombres de quienes escriben.

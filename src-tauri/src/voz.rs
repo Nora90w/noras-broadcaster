@@ -309,7 +309,15 @@ fn abrir_nuevas(programa: &Path) -> Result<Motor, String> {
     if natural::por_preparar(&nuevas()) {
         let mut c = Command::new(programa);
         c.args([".", "preparar"]).current_dir(nuevas()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        let _ = callado(c).status();
+        // Si se queda pegado (un antivirus, por ejemplo) no puede dejar mudo al bot: sin esto habla igual, con más memoria.
+        if let Ok(mut p) = callado(c).spawn() {
+            let tope = Instant::now() + Duration::from_secs(20);
+            while Instant::now() < tope && matches!(p.try_wait(), Ok(None)) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let _ = p.kill();
+            let _ = p.wait();
+        }
     }
     let mut c = Command::new(programa);
     // Rutas relativas, por lo mismo que Piper.

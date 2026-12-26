@@ -12,7 +12,13 @@ if (s) { const f = () => { voces = s.getVoices(); cambio.forEach((x) => x()) }; 
 if (nativo) invoke('voces_sistema').then((x) => { voces = x; cambio.forEach((f) => f()) }).catch(() => {})
 const mirar = () => invoke('voces').then((x) => { propias = x; cambio.forEach((f) => f()) }).catch(() => {})
 let miradas = mirar()
-window.__TAURI__.event.listen('voces', () => (miradas = mirar()))
+/** Las voces de la app que fallaron o tardaron de más descansan un minuto: mientras, lee otra. */
+const descansa = {}
+window.__TAURI__.event.listen('voces', () => { for (const k in descansa) delete descansa[k]; miradas = mirar() })
+const aTiempo = (p, ms) => new Promise((bien, mal) => {
+  const z = setTimeout(() => mal('La voz tardó demasiado.'), ms)
+  p.then((x) => { clearTimeout(z); bien(x) }, (e) => { clearTimeout(z); mal(e) })
+})
 export const lasVoces = () => voces.map((v) => [v.name, v.lang])
 export const lasPropias = () => propias
 export const alCambiarVoces = (f) => { cambio.add(f); return () => cambio.delete(f) }
@@ -55,7 +61,7 @@ const conSistema = (t, b) => invoke('speak', { text: t, rate: b.vel ?? 1, volume
 export const enQueIdioma = (texto, b = {}) => idiomaDe(texto, idiomaVoz(b.voz, lasVoces()) || idioma())
 /** Deja listo un mensaje con la primera voz que responda. Las de Windows casi no tardan: se piden al tocar. */
 async function preparar({ t, b, cuerpo, id }, turno) {
-  await miradas
+  await aTiempo(miradas, 5000).catch(() => {})
   let error
   const l = plan(cuerpo ?? t, b.voz, idioma(), { windows: Date.now() - rota < 60000 ? [] : lasVoces(), naturales: propias.naturales.filter((x) => x.puesta), compacta: propias.compacta, nuevas: propias.nuevas }, id)
   const buscar = async () => {
@@ -63,7 +69,13 @@ async function preparar({ t, b, cuerpo, id }, turno) {
       if (turno !== corte) return async () => {}
       const w = voces.find((x) => x.name === v)
       if (w) return () => conVentana(t, b, w).catch(async (e) => { error ??= e; rota = Date.now(); return (await buscar())() }) // descansa un minuto y se vuelve a intentar
-      try { return await conPropia(t, b, v) } catch (e) { error ??= e }
+      const clase = v.split(':')[0]
+      if (Date.now() < (descansa[clase] ?? 0)) continue
+      // En un equipo lento o con el juego a tope una voz puede no terminar nunca: el mensaje se lee con la siguiente.
+      try { return await aTiempo(conPropia(t, b, v), 12000) } catch (e) {
+        error ??= e
+        if (clase !== 'compacta') descansa[clase] = Date.now() + 60000
+      }
     }
     return () => (turno === corte ? conSistema(t, b).catch((e) => { throw error ?? e }) : undefined)
   }

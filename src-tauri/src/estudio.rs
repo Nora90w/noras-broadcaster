@@ -173,11 +173,14 @@ impl Estudio {
                 }
             }
         });
-        if self.listo.load(Relaxed) {
+        // Un problema con el video no puede dejar sin chat ni sin bot.
+        let video = if self.listo.load(Relaxed) {
             let d = para_motor(&self.doc.lock().unwrap());
-            self.motor()?.ask(json!({ "orden": "estado", "estado": d }))?;
-        }
-        self.hoja()
+            self.motor().and_then(|m| m.ask(json!({ "orden": "estado", "estado": d }))).map(drop)
+        } else {
+            Ok(())
+        };
+        self.hoja().and(video)
     }
     /// Cambia el documento desde fuera de la ventana, y se lo cuenta.
     fn editar(self: &Arc<Self>, f: impl FnOnce(&mut Value) -> Result<(), String>) -> Result<(), String> {

@@ -54,8 +54,17 @@ pub fn atender(app: &AppHandle, doc: &Value) {
                 use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL};
                 let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
             }
-            if let Err(e) = correr(app.clone(), entra, sale) {
+            // Si se cae, vuelve a empezar solo: antes el bot quedaba mudo hasta cerrar la app.
+            loop {
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| correr(app.clone(), entra.clone(), &sale)));
+                let e = match r {
+                    Ok(Ok(())) => return,
+                    Ok(Err(e)) => e,
+                    Err(_) => "falla interna".into(),
+                };
+                anotar(&format!("El lector del chat se detuvo y vuelve a empezar: {e}"));
                 app.state::<Arc<Estudio>>().error(format!("El lector del chat se detuvo: {e}"));
+                std::thread::sleep(Duration::from_secs(3));
             }
         });
     }
@@ -66,7 +75,37 @@ pub fn abierto() -> bool {
     VIVO.lock().unwrap().is_some()
 }
 
-fn correr(app: AppHandle, entra: Sender<Entra>, sale: Receiver<Entra>) -> Result<(), String> {
+/// Registro del bot, para saber por qué no lee en el equipo de otra persona. Nunca lleva lo que escribe la gente ni sus nombres.
+fn anotar(t: &str) {
+    use std::io::Write;
+    static ULTIMO: Mutex<(String, u32)> = Mutex::new((String::new(), 0));
+    let mut u = ULTIMO.lock().unwrap_or_else(|e| e.into_inner());
+    // Una falla que se repite con cada mensaje no llena el disco.
+    if u.0 == t || u.1 > 3000 {
+        return;
+    }
+    let nuevo = u.1 == 0;
+    *u = (t.into(), u.1 + 1);
+    let f = crate::store::dir().join("registros/bot.txt");
+    if nuevo {
+        let _ = std::fs::create_dir_all(f.with_file_name(""));
+        let _ = std::fs::rename(&f, f.with_file_name("bot.anterior.txt"));
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+        let _ = writeln!(f, "{} {t}", chrono::Local::now().format("%H:%M:%S"));
+    }
+}
+/// Anota el primero y después cada cien.
+fn contar(n: &mut u32, que: &str) {
+    *n += 1;
+    if *n == 1 || *n % 100 == 0 {
+        anotar(&format!("{n} {que}"));
+    }
+}
+
+fn correr(app: AppHandle, entra: Sender<Entra>, sale: &Receiver<Entra>) -> Result<(), String> {
+    anotar(concat!("Empieza a leer. Versión ", env!("CARGO_PKG_VERSION")));
+    let (mut estado, mut contados) = (Value::Null, [0u32; 2]);
     let mut redes: HashMap<u64, Sender<Option<String>>> = HashMap::new();
     let (pide, pedidos) = channel::<String>();
     con_motor(move |s| drop(pide.send(s)), |toca| loop {
@@ -85,6 +124,15 @@ fn correr(app: AppHandle, entra: Sender<Entra>, sale: Receiver<Entra>) -> Result
                     redes.remove(&id).map(|r| r.send(None));
                 }
             } else if let Some(ev) = v["emitir"].as_str().map(String::from) {
+                match ev.as_str() {
+                    "estado-chat" if v["datos"]["conexiones"] != estado => {
+                        estado = v["datos"]["conexiones"].clone();
+                        anotar(&format!("Chats: {estado}"));
+                    }
+                    "motor" => anotar(v["datos"]["texto"].as_str().unwrap_or("")),
+                    "mensaje" if v["datos"]["viejo"] != true => contar(&mut contados[0], "mensajes recibidos"),
+                    _ => {}
+                }
                 let _ = app.emit(&ev, v["datos"].take());
             } else if let (Some(id), true) = (v["id"].as_u64(), v["que"] == "callar") {
                 // Aquí mismo y en orden: si se cruza con el mensaje que llega después, lo dejaría sin sonar.
@@ -92,11 +140,17 @@ fn correr(app: AppHandle, entra: Sender<Entra>, sale: Receiver<Entra>) -> Result
                 voz::parar();
                 let _ = entra.send(Entra::Texto(json!({ "t": "respuesta", "id": id, "ok": null }).to_string()));
             } else if let (Some(id), Some(que)) = (v["id"].as_u64(), v["que"].as_str().map(String::from)) {
+                if matches!(que.as_str(), "tocar" | "speak") {
+                    contar(&mut contados[1], "mensajes leídos en voz alta");
+                }
                 let (app, e, d) = (app.clone(), entra.clone(), v["datos"].take());
                 tauri::async_runtime::spawn(async move {
                     let r = match orden(&app, &que, d).await {
                         Ok(x) => json!({ "t": "respuesta", "id": id, "ok": x }),
-                        Err(x) => json!({ "t": "respuesta", "id": id, "error": x }),
+                        Err(x) => {
+                            anotar(&format!("{que}: {x}"));
+                            json!({ "t": "respuesta", "id": id, "error": x })
+                        }
                     };
                     let _ = e.send(Entra::Texto(r.to_string()));
                 });
@@ -379,6 +433,33 @@ mod tests {
                 assert_eq!(l.borrow().iter().find(|v| v["que"] == "tocar").expect("vuelve a leer")["datos"]["n"], 30 + n);
                 contestar(toca, "tocar", Value::Null)?;
             }
+            Ok(())
+        })
+        .unwrap();
+    }
+    /// En un equipo donde la voz nueva no contesta nunca, el mensaje se lee con otra, y el siguiente ya no la espera.
+    #[test]
+    fn una_voz_pegada_no_deja_mudo_al_bot() {
+        let l = Rc::new(RefCell::new(Vec::<Value>::new()));
+        let m = l.clone();
+        con_motor(move |s| m.borrow_mut().push(serde_json::from_str(&s).unwrap()), |toca| {
+            let sacar = |que: &str| { let mut l = l.borrow_mut(); let i = l.iter().position(|v| v["que"] == que); i.map(|i| l.remove(i)) };
+            let contestar = |que: &str, ok: Value| toca(Some(&json!({ "t": "respuesta", "id": sacar(que).expect(que)["id"], "ok": ok }).to_string())).map(drop);
+            contestar("datos_hoja", json!({ "chat": { "canales": [{ "sitio": "twitch", "nombre": "Prueba", "on": true }], "bot": { "leer": true, "decir": true, "voz": "" } }, "idioma": "es", "piezas": [] }))?;
+            contestar("voces_sistema", json!([]))?;
+            contestar("voces", json!({ "compacta": true, "naturales": [], "nuevas": { "puestas": true, "voces": [{ "id": "M2" }], "idiomas": ["es"] } }))?;
+            let red = l.borrow().iter().find(|v| v["url"].is_string()).expect("se conecta")["red"].clone();
+            toca(Some(&json!({ "t": "red", "id": red, "abre": true }).to_string()))?;
+            let manda = |id: &str| toca(Some(&json!({ "t": "red", "id": red, "texto": format!("@display-name=Ana;id={id} :x!x@x PRIVMSG #prueba :qué juego es ese\r\n") }).to_string())).map(drop);
+            manda("a")?;
+            assert_eq!(sacar("preparar").expect("prueba la nueva")["datos"]["voz"], "nueva:M2@es");
+            std::thread::sleep(Duration::from_millis(12100));
+            toca(None)?;
+            assert_eq!(l.borrow().iter().find(|v| v["que"] == "preparar").expect("sigue con otra")["datos"]["voz"], "compacta:es-419");
+            contestar("preparar", json!(1))?;
+            contestar("tocar", Value::Null)?;
+            manda("b")?;
+            assert_eq!(l.borrow().iter().find(|v| v["que"] == "preparar").expect("no espera otra vez")["datos"]["voz"], "compacta:es-419");
             Ok(())
         })
         .unwrap();

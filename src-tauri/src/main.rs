@@ -220,9 +220,13 @@ fn abrir_graficos() -> Result<(), String> {
 }
 #[tauri::command]
 fn registro() -> String {
-    let t = std::fs::read_to_string(store::dir().join("registros/motor.txt")).unwrap_or_default();
-    let from = t.char_indices().rev().nth(60_000).map_or(0, |x| x.0);
-    t[from..].to_string()
+    let fin = |archivo: &str, largo: usize| {
+        let t = std::fs::read_to_string(store::dir().join("registros").join(archivo)).unwrap_or_default();
+        let from = t.char_indices().rev().nth(largo).map_or(0, |x| x.0);
+        t[from..].to_string()
+    };
+    // El del bot va al final, que es lo que se ve al abrir.
+    format!("{}\n--- Bot ---\n{}", fin("motor.txt", 50_000), fin("bot.txt", 10_000))
 }
 /// Cierra la interfaz y libera su memoria. El motor sigue y queda el icono junto al reloj.
 #[tauri::command]
@@ -399,10 +403,13 @@ fn main() {
             let m = motor::Motor::open(places, Box::new(move |v| me.oir(v)));
             let b = h.clone();
             e.abrir(m, Box::new(move |name, v| drop(a.emit(name, v))), Box::new(move |doc| {
-                remoto::atender(b.state::<Arc<Estudio>>().inner(), doc)?;
+                // El chat va primero: si el control remoto o los adornos fallan, el bot lee igual.
                 cerebro::atender(&b, doc);
-                hoja::atender(&b, doc)
+                let remoto = remoto::atender(b.state::<Arc<Estudio>>().inner(), doc);
+                hoja::atender(&b, doc).and(remoto)
             }));
+            // El chat tampoco espera al motor de video: si tarda o no abre en este equipo, el bot lee igual.
+            cerebro::atender(h, &e.doc());
             let i = idioma::actual(&e.doc());
             let menu = Menu::with_items(h, &[
                 &MenuItem::with_id(h, "abrir", idioma::t(i, "Abrir Nora's Broadcaster"), true, None::<&str>)?,
