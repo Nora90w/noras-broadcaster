@@ -25,7 +25,7 @@ int main(int c, char **v)
 	IDXGIFactory4 *f; CreateDXGIFactory1(IID_PPV_ARGS(&f));
 	IDXGIAdapter1 *ad = nullptr, *best = nullptr; SIZE_T mem = 0;
 	for (UINT i = 0; f->EnumAdapters1(i, &ad) == S_OK; i++) { DXGI_ADAPTER_DESC1 x; ad->GetDesc1(&x); if (x.DedicatedVideoMemory > mem) mem = x.DedicatedVideoMemory, best = ad; }
-	ID3D11Device *dev; ID3D11DeviceContext *ctx; D3D11CreateDevice(best, D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, nullptr, &ctx);
+	ID3D11Device *dev; ID3D11DeviceContext *ctx; D3D11CreateDevice(best, best ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, nullptr, &ctx);
 	IDXGIDevice1 *dx; dev->QueryInterface(IID_PPV_ARGS(&dx)); dx->SetMaximumFrameLatency(1);
 	IDXGISwapChain1 *sc; if (FAILED(f->CreateSwapChainForHwnd(dev, h, &d, nullptr, nullptr, &sc))) return printf("sin cadena\n"), 1;
 	if (full) printf("exclusiva: %lx\n", sc->SetFullscreenState(TRUE, nullptr)), sc->ResizeBuffers(0, W, H, DXGI_FORMAT_UNKNOWN, 0);

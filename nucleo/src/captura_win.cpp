@@ -1169,9 +1169,11 @@ class Printed {
 					}
 				}
 			}
-			// Como mucho 30 por segundo, y nunca más de un tercio del tiempo de un núcleo.
+			// Al grabar o transmitir, como mucho 30 por segundo y un tercio del tiempo de un núcleo. Pedirle la imagen a un juego
+			// también lo frena a él: si solo se mira la vista previa, o se está moviendo algo en ella, bastan 10.
 			uint64_t took = now_ns() - t;
-			sleep_until(t + std::max<uint64_t>(SEC / 30, took * 3));
+			bool calm = !any_output() || editing();
+			sleep_until(t + std::max<uint64_t>(calm ? SEC / 10 : SEC / 30, took * (calm ? 8 : 3)));
 		}
 		if (map)
 			SelectObject(dc, old), DeleteObject(map);
@@ -1270,6 +1272,25 @@ std::vector<Win> windows()
 			out.push_back(std::move(w));
 	return out;
 }
+/// El nombre del programa de FiveM y RedM lleva la edición del juego y cambia con el servidor: «FiveM_b3258_GTAProcess.exe».
+Str same_program(Str s)
+{
+	for (char &c : s)
+		c = char(tolower(uint8_t(c)));
+	if (s.rfind("fivem_b", 0) == 0 || s.rfind("redm_b", 0) == 0) {
+		size_t at = s.find("_b"), end = at + 2;
+		while (end < s.size() && isdigit(uint8_t(s[end])))
+			end++;
+		if (end > at + 2)
+			s.erase(at, end - at);
+	}
+	return s;
+}
+/// La propia app: la ventana es un programa aparte del que la abre.
+bool ours(const Str &exe)
+{
+	return !_stricmp(exe.c_str(), "noras-broadcaster.exe") || !_stricmp(exe.c_str(), "nora-ventana.exe");
+}
 }
 HWND find_window(const Str &value, int priority)
 {
@@ -1287,7 +1308,7 @@ HWND find_window(const Str &value, int priority)
 	HWND best = nullptr;
 	int most = 0;
 	for (const Win &w : windows()) {
-		bool title = escape(w.title) == part[0], klass = escape(w.klass) == part[1], exe = !_stricmp(escape(w.exe).c_str(), part[2].c_str());
+		bool title = escape(w.title) == part[0], klass = escape(w.klass) == part[1], exe = same_program(escape(w.exe)) == same_program(part[2]);
 		bool ok = exe && (priority == 1 ? title : priority == 0 ? title || klass : true);
 		int s = ok ? 1 + title * 4 + klass * 2 : 0;
 		if (s > most)
@@ -1295,11 +1316,12 @@ HWND find_window(const Str &value, int priority)
 	}
 	return best;
 }
-json window_options()
+json window_options(bool game)
 {
 	json o = json::array();
 	for (const Win &w : windows())
-		o.push_back(form::option("[" + w.exe + "]: " + w.title, escape(w.title) + ":" + escape(w.klass) + ":" + escape(w.exe)));
+		if (!game || !ours(w.exe))
+			o.push_back(form::option("[" + w.exe + "]: " + w.title, escape(w.title) + ":" + escape(w.klass) + ":" + escape(w.exe)));
 	return o;
 }
 json priorities()
@@ -1307,21 +1329,44 @@ json priorities()
 	return json::array({form::option("El título de la ventana debe coincidir", 1), form::option("Coincidir con el título, de lo contrario buscar ventana del mismo tipo", 0), form::option("Coincidir con el título, de lo contrario buscar ventana del mismo ejecutable", 2)});
 }
 namespace {
-/// El juego o programa que ocupa toda una pantalla y está al frente.
-HWND fullscreen_window()
+/// Si es un juego o programa que ocupa toda una pantalla.
+bool fills(HWND h)
 {
-	HWND h = GetForegroundWindow();
 	if (!h || !worth(h) || h == GetShellWindow())
-		return nullptr;
+		return false;
+	// Una ventana maximizada también tapa la pantalla si ahí no hay barra de tareas, pero no es un juego.
+	if (IsZoomed(h) && (GetWindowLongPtrW(h, GWL_STYLE) & WS_CAPTION) == WS_CAPTION)
+		return false;
 	RECT r;
 	MONITORINFO m = {};
 	m.cbSize = sizeof m;
 	if (!GetWindowRect(h, &r) || !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &m) || r.left > m.rcMonitor.left || r.top > m.rcMonitor.top || r.right < m.rcMonitor.right || r.bottom < m.rcMonitor.bottom)
-		return nullptr;
+		return false;
 	Win w = describe(h);
-	for (const char *no : {"explorer.exe", "noras-broadcaster.exe", "SearchHost.exe", "LockApp.exe", "ShellExperienceHost.exe"})
+	if (ours(w.exe))
+		return false;
+	for (const char *no : {"explorer.exe", "SearchHost.exe", "LockApp.exe", "ShellExperienceHost.exe"})
 		if (!_stricmp(w.exe.c_str(), no))
-			return nullptr;
+			return false;
+	return true;
+}
+/// El juego que está al frente. `behind`: si al frente no hay uno, el primero que se vea detrás, para que al agregar la
+/// captura desde Nora el juego ya abierto aparezca sin tener que volver a él.
+HWND fullscreen_window(bool behind)
+{
+	HWND h = GetForegroundWindow();
+	if (fills(h))
+		return h;
+	if (!behind)
+		return nullptr;
+	h = nullptr;
+	EnumWindows([](HWND w, LPARAM found) -> BOOL {
+		// Los contadores y avisos que otros programas ponen encima también tapan la pantalla, pero son capas transparentes.
+		if ((GetWindowLongPtrW(w, GWL_EXSTYLE) & (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)) || !fills(w))
+			return TRUE;
+		*reinterpret_cast<HWND *>(found) = w;
+		return FALSE;
+	}, reinterpret_cast<LPARAM>(&h));
 	return h;
 }
 
@@ -1509,6 +1554,13 @@ class WindowSource : public Cropped {
 	HMONITOR on = nullptr;
 	uint64_t looked = 0, tested = 0, hidden = 0, away = 0, peeked = 0;
 	bool no_modern = false, over = false;
+	uint64_t opened = 0; // cuándo empezó la captura moderna, hasta que entrega algo
+	/// Mirar todas las ventanas y programas toma varios milisegundos: se hace en otro hilo y el dibujo recoge la respuesta.
+	struct Seek {
+		std::atomic<bool> busy{false};
+		std::atomic<HWND> found{nullptr};
+	};
+	std::shared_ptr<Seek> seek = std::make_shared<Seek>();
 	Shot last;
 	/// Si en ese pedazo del escritorio se ve solo el juego.
 	bool alone(const RECT &area, uint64_t now)
@@ -1529,7 +1581,7 @@ class WindowSource : public Cropped {
 	}
 	bool game() const { return kind == "game_capture"; }
 	void drop() { modern = nullptr, printed = nullptr, dup = nullptr, on = nullptr; }
-	void update() override { drop(), target = nullptr, looked = 0, no_modern = false, last = {}; }
+	void update() override { drop(), target = nullptr, looked = 0, no_modern = false, last = {}, seek = std::make_shared<Seek>(); }
 	void shown(bool v) override
 	{
 		if (!v)
@@ -1538,8 +1590,18 @@ class WindowSource : public Cropped {
 	void find()
 	{
 		Str mode = text(settings, "capture_mode", "any_fullscreen");
-		HWND h = !game() || mode == "window" ? find_window(text(settings, "window"), whole(settings, "priority", 2)) : fullscreen_window();
-		if (h && h != target)
+		if (seek->busy.exchange(true))
+			return;
+		std::thread([s = seek, one = !game() || mode == "window", window = text(settings, "window"), priority = whole(settings, "priority", 2), behind = !target] {
+			if (HWND h = one ? find_window(window, priority) : fullscreen_window(behind))
+				s->found = h;
+			s->busy = false;
+		}).detach();
+	}
+	/// Lo que encontró la última búsqueda.
+	void follow()
+	{
+		if (HWND h = seek->found.exchange(nullptr); h && h != target && IsWindow(h))
 			drop(), target = h, no_modern = false, last = {};
 	}
 	Shot shoot(uint64_t now) override
@@ -1547,8 +1609,9 @@ class WindowSource : public Cropped {
 		if (target && !IsWindow(target))
 			drop(), target = nullptr, last = {};
 		// El modo automático sigue al juego que esté al frente.
-		if ((!target || (game() && text(settings, "capture_mode", "any_fullscreen") != "window")) && now - looked > SEC / 2)
+		if ((!target || (game() && text(settings, "capture_mode", "any_fullscreen") != "window" && GetForegroundWindow() != target)) && now - looked > SEC / 2)
 			looked = now, find();
+		follow();
 		if (!target)
 			return {};
 		if (IsIconic(target))
@@ -1566,11 +1629,18 @@ class WindowSource : public Cropped {
 		int method = game() ? 0 : whole(settings, "method");
 		if (method != 1 && !modern && !no_modern) {
 			modern = Modern::open(target, nullptr, flag(settings, game() ? "capture_cursor" : "cursor", true));
-			no_modern = !modern;
+			no_modern = !modern, opened = now;
+		}
+		// Hay juegos que la aceptan y nunca entregan una imagen: se pasa a la pantalla.
+		if (modern && method == 0 && opened && now - opened > 2 * SEC) {
+			note(Level::info, "La captura moderna no entrega imagen de «%s». Uso los otros métodos.", name.c_str());
+			modern = nullptr, no_modern = true, opened = 0;
 		}
 		if (modern) {
 			OffsetRect(&want, -outer.left, -outer.top);
 			Tex t = modern->take();
+			if (t)
+				opened = 0;
 			Shot s = finish(t, modern->mark, want, false, 0, 0, MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST));
 			return s ? last = s : last;
 		}
@@ -1631,7 +1701,7 @@ Register game({"game_capture", "game_capture", "Captura de juego", true, false, 
 	[](const json &s, Source *) {
 		json f = json::array({form::choice("capture_mode", "Modo", json::array({form::option("Capturar cualquier aplicación de pantalla completa", "any_fullscreen"), form::option("Capturar ventana específica", "window")}))});
 		if (text(s, "capture_mode") == "window")
-			f.push_back(form::choice("window", "Ventana", window_options())), f.push_back(form::choice("priority", "Prioridad de captura de ventana", priorities(), "entero"));
+			f.push_back(form::choice("window", "Ventana", window_options(true))), f.push_back(form::choice("priority", "Prioridad de captura de ventana", priorities(), "entero"));
 		f.push_back(form::toggle("capture_cursor", "Captura de Cursor")), f.push_back(form::toggle("monitor_color", "Igualar el color que puse en NVIDIA"));
 		return f;
 	},

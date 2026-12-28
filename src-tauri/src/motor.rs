@@ -10,6 +10,8 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Lo que devuelve el motor si se reinició la tarjeta gráfica.
+const CARD_LOST: i32 = 3;
 type Listener = Box<dyn Fn(&Value) + Send + Sync>;
 
 pub struct Places {
@@ -26,6 +28,8 @@ pub struct Motor {
     waiting: Mutex<HashMap<u64, Sender<Value>>>,
     next: AtomicU64,
     quit: AtomicBool,
+    /// La última vez terminó porque se reinició la tarjeta gráfica.
+    tarjeta: AtomicBool,
     listener: Listener,
     log: Mutex<Option<std::fs::File>>,
 }
@@ -36,10 +40,10 @@ impl Motor {
         let _ = std::fs::create_dir_all(places.log.parent().unwrap_or(&places.log));
         let _ = std::fs::rename(&places.log, places.log.with_extension("anterior.txt"));
         let log = std::fs::File::create(&places.log).ok();
-        let m = Arc::new(Self { places, input: Mutex::default(), child: Mutex::default(), waiting: Mutex::default(), next: AtomicU64::new(1), quit: AtomicBool::new(false), listener, log: Mutex::new(log) });
+        let m = Arc::new(Self { places, input: Mutex::default(), child: Mutex::default(), waiting: Mutex::default(), next: AtomicU64::new(1), quit: AtomicBool::new(false), tarjeta: AtomicBool::new(false), listener, log: Mutex::new(log) });
         let me = m.clone();
         std::thread::spawn(move || {
-            let mut fails = 0;
+            let (mut fails, mut espera) = (0, 0);
             while !me.quit.load(Relaxed) {
                 let at = Instant::now();
                 let why = me.live();
@@ -47,6 +51,21 @@ impl Motor {
                 me.waiting.lock().unwrap().clear(); // quien esperaba recibe un error
                 if me.quit.load(Relaxed) {
                     break;
+                }
+                // Se reinició la tarjeta, casi siempre por instalar su controlador. Eso tarda y puede pasar varias veces: no es un fallo.
+                if me.tarjeta.load(Relaxed) {
+                    espera = 90;
+                }
+                if espera > 0 {
+                    espera -= 1;
+                    me.write_log(&format!("La tarjeta gráfica se está reiniciando: vuelvo a abrir el motor ({why})"));
+                    (me.listener)(&json!({ "ev": "caido", "veces": 1, "texto": why, "final": false }));
+                    std::thread::sleep(Duration::from_secs(1));
+                    // Si aguanta un minuto abierto, ya pasó.
+                    if at.elapsed() < Duration::from_secs(60) || me.tarjeta.load(Relaxed) {
+                        continue;
+                    }
+                    espera = 0;
                 }
                 fails = if at.elapsed() > Duration::from_secs(60) { 1 } else { fails + 1 };
                 me.write_log(&format!("El motor se cerró: {why}"));
@@ -81,6 +100,7 @@ impl Motor {
     }
     /// Vive mientras viva el proceso. Devuelve por qué terminó.
     fn live(&self) -> String {
+        self.tarjeta.store(false, Relaxed);
         let mut child = match self.command().spawn() {
             Ok(c) => c,
             Err(e) => return format!("no pude abrirlo ({e})"),
@@ -101,6 +121,7 @@ impl Motor {
             }
         }
         let status = self.child.lock().unwrap().take().and_then(|mut c| c.wait().ok());
+        self.tarjeta.store(status.is_some_and(|s| s.code() == Some(CARD_LOST)), Relaxed);
         status.map_or("sin datos".into(), |s| s.to_string())
     }
     pub fn write_log(&self, text: &str) {

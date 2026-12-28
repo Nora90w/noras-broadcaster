@@ -305,6 +305,10 @@ impl App {
             for (id, c) in cambios {
                 if let Some(e) = l.iter_mut().find(|e| e["id"] == id) {
                     encima(e, c);
+                    // Ya tiene el lugar que eligió la persona: cuando llegue la primera imagen no se vuelve a acomodar sola.
+                    if let Some(o) = e.as_object_mut() {
+                        o.remove("_ajustar");
+                    }
                 }
             }
         });
@@ -355,5 +359,24 @@ mod tests {
         a.volver(false);
         let e = &a.doc["escenas"][0]["elementos"][0];
         assert_eq!((e.n("w"), e.s("encaje")), (1440., "dentro"));
+    }
+    #[test]
+    fn mover_antes_de_la_primera_imagen_se_respeta() {
+        let mut a = App::default();
+        a.lienzo = "h".into();
+        let mut e = crate::documento::elemento("j", 480., 270., 960., 540.);
+        e["_ajustar"] = true.into();
+        a.doc = json!({ "interfaz": {}, "fuentes": [{ "id": "j", "tipo": "game_capture" }], "lienzos": [{ "id": "h", "w": 1920, "h": 1080, "on": true, "escena": "e" }],
+            "escenas": [{ "id": "e", "lienzo": "h", "elementos": [e] }] });
+        let h = a.hojas()[0].id.clone();
+        a.vista.zonas.insert(h.clone(), [0, 0, 960, 540]);
+        for (que, x) in [("baja", 900), ("mueve", 600), ("mueve", 500), ("sube", 500)] {
+            a.raton(&json!({ "vista": h, "que": que, "x": x, "y": 540, "boton": 0 }));
+        }
+        assert_eq!(a.doc["escenas"][0]["elementos"][0].n("x"), 80.);
+        // Llega la imagen del juego: no vuelve al centro.
+        a.tamanos.insert("j".into(), (1920., 1080.));
+        a.acomodar();
+        assert_eq!(a.doc["escenas"][0]["elementos"][0].n("x"), 80.);
     }
 }

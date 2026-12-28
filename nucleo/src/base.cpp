@@ -124,7 +124,7 @@ double ram_mb()
 			return 0;
 		b.resize(std::max<size_t>(n / 8 + 8192, b.size() * 2));
 	}
-	for (size_t at = 0; ask;) {
+	for (size_t at = 0; ask && at / 8 + 11 <= b.size();) {
 		const uint64_t *p = &b[at / 8];
 		if (p[10] == GetCurrentProcessId())
 			return double(p[1]) / 1048576;

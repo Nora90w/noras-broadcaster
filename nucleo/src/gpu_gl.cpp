@@ -208,7 +208,7 @@ public:
 			eglDestroySurface(g.display, s);
 		}
 		void resize(int, int) override {}
-		void show() override { eglSwapBuffers(g.display, s); }
+		bool show() override { return eglSwapBuffers(g.display, s), true; }
 	};
 	void target(Surface &x, int w, int h, const Color &clear) override
 	{

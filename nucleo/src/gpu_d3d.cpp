@@ -71,7 +71,7 @@ public:
 		const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
 		D3D_FEATURE_LEVEL got;
 		if (FAILED(D3D11CreateDevice(adapter.Get(), adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 3, D3D11_SDK_VERSION, &dev, &got, &ctx)) &&
-			FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 3, D3D11_SDK_VERSION, &dev, &got, &ctx)))
+			!(soft = SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 3, D3D11_SDK_VERSION, &dev, &got, &ctx))))
 			return false;
 		ComPtr<ID3D11Multithread> many;
 		if (SUCCEEDED(ctx.As(&many)))
@@ -82,6 +82,7 @@ public:
 		DXGI_ADAPTER_DESC1 a = {};
 		if (adapter)
 			adapter->GetDesc1(&a);
+		soft |= a.VendorId == 0x1414;
 		char s[256] = "";
 		WideCharToMultiByte(CP_UTF8, 0, a.Description, -1, s, sizeof s, nullptr, nullptr);
 		label = Str(s) + ", Direct3D 11";
@@ -170,6 +171,28 @@ public:
 			d->Trim();
 	}
 	Str name() override { return label; }
+	bool soft = false; // dibuja el procesador: Windows no ofrecía ninguna tarjeta
+	bool lost() override
+	{
+		if (HRESULT r = dev->GetDeviceRemovedReason(); r != S_OK) {
+			note(Level::warning, "La tarjeta gráfica se reinició (0x%08lx).", r);
+			return true;
+		}
+		// Mientras se instala un controlador no hay tarjeta. Al terminar aparece, y conviene pasarse a ella.
+		if (!soft || factory->IsCurrent())
+			return false;
+		factory = nullptr;
+		if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))
+			return true;
+		ComPtr<IDXGIAdapter1> a;
+		DXGI_ADAPTER_DESC1 d;
+		for (UINT i = 0; factory->EnumAdapters1(i, &a) != DXGI_ERROR_NOT_FOUND; i++)
+			if (SUCCEEDED(a->GetDesc1(&d)) && d.VendorId != 0x1414 && !(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+				note(Level::info, "Ya hay una tarjeta gráfica: dejo de dibujar con el procesador.");
+				return true;
+			}
+		return false;
+	}
 	void views_of(D3dTexture &t, bool target)
 	{
 		Kind k = kind_of(t.format);
@@ -240,7 +263,16 @@ public:
 		ComPtr<IDXGISwapChain1> chain;
 		ComPtr<ID3D11RenderTargetView> view;
 		int w = 0, h = 0;
+		HANDLE room = nullptr; // Windows avisa aquí cuando cabe otra imagen
+		bool fits = false; // ya avisó y todavía no se usó
+		UINT flags = 0;
 		explicit Window(D3d &g) : g(g) {}
+		~Window() override
+		{
+			if (room)
+				CloseHandle(room);
+		}
+		bool ready() override { return !room || fits || (fits = WaitForSingleObject(room, 0) == WAIT_OBJECT_0); }
 		void open()
 		{
 			ComPtr<ID3D11Texture2D> t;
@@ -255,10 +287,17 @@ public:
 			w = nw, h = nh;
 			g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
 			view.Reset();
-			chain->ResizeBuffers(0, UINT(w), UINT(h), DXGI_FORMAT_UNKNOWN, 0);
+			chain->ResizeBuffers(0, UINT(w), UINT(h), DXGI_FORMAT_UNKNOWN, flags);
 			open();
 		}
-		void show() override { chain->Present(0, 0); }
+		/// Sin esperar al monitor: esa espera detenía también lo que se graba, se transmite y las órdenes de la ventana.
+		bool show() override
+		{
+			if (chain->Present(0, DXGI_PRESENT_DO_NOT_WAIT) == DXGI_ERROR_WAS_STILL_DRAWING)
+				return false;
+			fits = false;
+			return true;
+		}
 	};
 	void target(Surface &x, int w, int h, const Color &clear) override
 	{
@@ -313,6 +352,14 @@ public:
 			return static_cast<const uint8_t *>(m.pData);
 		}
 		void unmap() override { g.ctx->Unmap(t.Get(), 0); }
+		bool ready() override
+		{
+			D3D11_MAPPED_SUBRESOURCE m;
+			HRESULT r = g.ctx->Map(t.Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
+			if (SUCCEEDED(r))
+				g.ctx->Unmap(t.Get(), 0);
+			return r != DXGI_ERROR_WAS_STILL_DRAWING;
+		}
 	};
 	std::unique_ptr<Readback> readback(int w, int h, Format f) override
 	{
@@ -331,18 +378,22 @@ public:
 		d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
 		d.SampleDesc.Count = 1;
 		d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-		d.BufferCount = 2;
+		d.BufferCount = 3; // con dos, uno está en el monitor y el otro en la fila: no queda dónde dibujar
 		d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+		d.Flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 		HWND h_ = HWND(uintptr_t(window));
 		HRESULT r = factory->CreateSwapChainForHwnd(dev.Get(), h_, &d, nullptr, nullptr, &s->chain);
 		if (FAILED(r)) {
 			// Windows 10 antiguo o ventana que no lo admite.
-			d.BufferCount = 1;
+			d.BufferCount = 1, d.Flags = 0;
 			d.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
 			r = factory->CreateSwapChainForHwnd(dev.Get(), h_, &d, nullptr, nullptr, &s->chain);
 		}
 		if (FAILED(r))
 			return nullptr;
+		s->flags = d.Flags;
+		if (ComPtr<IDXGISwapChain2> x; d.Flags && SUCCEEDED(s->chain.As(&x)))
+			x->SetMaximumFrameLatency(2), s->room = x->GetFrameLatencyWaitableObject();
 		factory->MakeWindowAssociation(h_, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
 		s->open();
 		return s;

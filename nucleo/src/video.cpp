@@ -63,25 +63,31 @@ public:
 		pool = av_buffer_pool_init(size_t(w) * h * 3 / 2 + 64, nullptr);
 	}
 	~RamFeed() override { av_buffer_pool_uninit(&pool); }
+	bool full() override
+	{
+		// La copia de hace dos cuadros casi siempre terminó: leerla no frena a la tarjeta. Si un juego la tiene ocupada tarda más,
+		// y se deja para el cuadro siguiente: esperarla detenía la vista previa y las órdenes de la ventana.
+		while (int(count - done) >= 2 && slots[done % SLOTS].uv->ready())
+			collect();
+		return int(count - done) >= SLOTS;
+	}
 	void draw(Texture &canvas, uint64_t ts, uint64_t mark) override
 	{
-		// La copia de hace dos cuadros ya terminó: leerla no frena a la tarjeta.
-		if (int(count - done) >= 2)
-			collect();
 		if (!mark || mark != drawn)
 			to_nv12(sized(canvas), *y, *uv), drawn = mark;
-		Slot &s = slots[count++ % 3];
+		Slot &s = slots[count++ % SLOTS];
 		s.y->copy(*y), s.uv->copy(*uv), s.ts = ts;
 	}
 
 private:
+	static constexpr int SLOTS = 5;
 	struct Slot {
 		std::unique_ptr<Readback> y, uv;
 		uint64_t ts = 0;
 	};
 	void collect()
 	{
-		Slot &s = slots[done++ % 3];
+		Slot &s = slots[done++ % SLOTS];
 		Frame f = new_frame();
 		f->buf[0] = av_buffer_pool_get(pool);
 		if (!f->buf[0])
@@ -105,7 +111,7 @@ private:
 			deliver(f, s.ts);
 	}
 	Tex y, uv;
-	Slot slots[3];
+	Slot slots[SLOTS];
 	uint64_t count = 0, done = 0;
 	AVBufferPool *pool;
 };
@@ -213,15 +219,28 @@ void run_video()
 #ifdef _WIN32
 	SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 #endif
-	uint64_t start = now_ns(), n = 0, second = start, drawn = 0;
+	const uint64_t began = now_ns();
+	uint64_t start = began, n = 0, second = start, drawn = 0;
 	uint64_t fps = uint64_t(world.fps), den = uint64_t(world.den);
 	double spent = 0;
 	uint64_t active = start;
 	bool resting = false;
+	uint64_t checked = start;
 	while (alive) {
+		if (uint64_t t = now_ns(); t - checked > SEC / 2) {
+			checked = t;
+			Using u;
+			static const char *test = getenv("NORA_PRUEBA_TARJETA"); // segundos hasta fingir que se reinicia
+			if (gpu().lost() || (test && t - began > uint64_t(atoi(test)) * SEC))
+				// La app abre otro motor con el controlador nuevo y sigue con lo que estaba en marcha. Los archivos a medias se pueden ver.
+				_Exit(CARD_LOST);
+		}
 		if (fps != uint64_t(world.fps) || den != uint64_t(world.den))
 			fps = uint64_t(world.fps), den = uint64_t(world.den), start = now_ns(), n = 0;
 		uint64_t due = start + n * SEC * den / fps;
+		// Atrasado no hay espera, y sin una pausa las órdenes de la ventana nunca encuentran un hueco: mover algo se trababa.
+		if (now_ns() >= due)
+			sleep_ms(1);
 		sleep_until(due);
 		uint64_t now = now_ns(), missed = (now - std::min(now, due)) * fps / (SEC * den);
 		bool busy = false, watched = previews_seen();
@@ -243,6 +262,10 @@ void run_video()
 					std::erase_if(c.feeds, [](auto &f) { return !f->users; });
 					for (auto &f : c.feeds)
 					{
+						if (f->full()) {
+							pace.late++;
+							continue;
+						}
 						Texture &image = render(c, due);
 						f->draw(image, due, c.mark);
 					}

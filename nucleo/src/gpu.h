@@ -44,13 +44,18 @@ struct Readback {
 	virtual void copy(const Texture &t) = 0;
 	/// Espera la copia y da acceso a las filas. Hay que llamar a `unmap`.
 	virtual const uint8_t *map(int &stride) = 0;
+	/// Si la copia ya llegó y leerla no espera a la tarjeta.
+	virtual bool ready() { return true; }
 	virtual void unmap() = 0;
 };
 /// Superficie dentro de una ventana del sistema.
 struct Surface {
 	virtual ~Surface() = default;
 	virtual void resize(int w, int h) = 0;
-	virtual void show() = 0;
+	/// Si hay lugar para otra imagen. Con la tarjeta ocupada por un juego, dibujar sin lugar detiene a todo el motor.
+	virtual bool ready() { return true; }
+	/// Falso si el monitor va atrasado y la imagen no se mostró.
+	virtual bool show() = 0;
 };
 class Gpu {
 public:
@@ -68,6 +73,8 @@ public:
 	virtual void flush() = 0;
 	/// Nadie dibujará por un rato: devuelve la memoria que guarda el controlador.
 	virtual void rest() {}
+	/// Si la tarjeta se reinició, por ejemplo al actualizar su controlador, o volvió después de faltar. Todo lo abierto en ella ya no sirve.
+	virtual bool lost() { return false; }
 	/// Una sola cosa a la vez usa la tarjeta. Se puede entrar varias veces desde el mismo hilo.
 	virtual void enter() = 0;
 	virtual void leave() = 0;

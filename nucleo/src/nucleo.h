@@ -123,6 +123,8 @@ struct Pace {
 extern Pace pace;
 void run_video(); // hilo que dibuja
 void stop_video();
+/// Con esto termina el motor si la tarjeta se reinició. La app lo distingue de un fallo.
+constexpr int CARD_LOST = 3;
 /// Lo que se dibuja además de los lienzos: las vistas previas.
 void draw_views(uint64_t now);
 
@@ -168,6 +170,8 @@ public:
 	virtual ~Feed() = default;
 	/// `mark`: la del lienzo. Si es la misma que la vez anterior, la imagen no cambió.
 	virtual void draw(Texture &canvas, uint64_t ts, uint64_t mark) = 0;
+	/// Si la tarjeta va tan atrasada que no cabe otro cuadro. Dibujarlo igual la atrasaría más.
+	virtual bool full() { return false; }
 	int w = 0, h = 0;
 	std::atomic<int> users{0};
 };
@@ -200,6 +204,8 @@ extern std::atomic<uint64_t> previews_drawn;
 extern std::atomic<bool> gaming;
 bool watch_previews();
 bool previews_seen();
+/// Si en este momento se está usando el ratón sobre la vista previa.
+bool editing();
 void set_view(const json &in);
 void drop_views();
 void run_windows();

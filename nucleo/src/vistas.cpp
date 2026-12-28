@@ -31,7 +31,7 @@ struct View {
 	std::unique_ptr<Surface> surface;
 	std::mutex lock;
 	std::vector<Line> lines; // en píxeles del lienzo
-	float scale = 1, left = 0, top = 0;
+	std::atomic<float> scale{1}, left{0}, top{0}; // el ratón las lee sin esperar a que se termine de dibujar
 	uint64_t mark = 0, drawn = 0; // lo que muestra, y cuándo se dibujó
 	Str cursor;
 };
@@ -73,6 +73,8 @@ void draw_views(uint64_t now)
 		auto c = world.canvases.find(v->canvas);
 		if (c == world.canvases.end() || v->w < 2 || v->h < 2)
 			continue;
+		if (!v->surface->ready())
+			continue; // la anterior sigue en camino
 		Tex scene = v->scene.empty() ? nullptr : render_scene(v->scene, now);
 		const Texture &t = scene ? *scene : render(c->second, now);
 		// Si nada cambió no se dibuja. Cada tanto sí, por si el sistema borró la ventana.
@@ -90,19 +92,17 @@ void draw_views(uint64_t now)
 		paint(t, Quad::rect(x, y, w, h), scene ? Blend::normal : Blend::none, Scaling::automatic, 1, !scene, false);
 		for (const Line &i : v->lines)
 			draw_line(i, k, x, y);
-		v->surface->show();
-		previews_drawn++;
+		if (v->surface->show())
+			previews_drawn++;
+		else
+			v->mark = 0; // el monitor va atrasado: esta se salta y se intenta en el cuadro que viene
 	}
 }
 
 static void mouse(View *v, const char *what, int px, int py, int button, bool shift, bool ctrl, bool alt, int wheel = 0)
 {
 	touched = now_ns();
-	float k, l, t;
-	{
-		std::lock_guard<std::mutex> g(v->lock);
-		k = v->scale, l = v->left, t = v->top;
-	}
+	float k = v->scale, l = v->left, t = v->top;
 	if (k <= 0)
 		return;
 	json d = {{"vista", v->id}, {"que", what}, {"x", (float(px) - l) / k}, {"y", (float(py) - t) / k}, {"k", k},
@@ -511,6 +511,10 @@ bool watch_previews()
 		sleep_ms(1);
 	post(look_now);
 	return seen > 0;
+}
+bool editing()
+{
+	return now_ns() - touched < SEC / 2;
 }
 bool previews_seen()
 {

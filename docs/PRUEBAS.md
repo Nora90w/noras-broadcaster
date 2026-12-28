@@ -474,3 +474,19 @@ El bot no leía en el equipo de otra persona. No se sabe todavía cuál fue la c
 | Instalar encima de la 1.0.4 y de la 1.0.5 con el parche | Wine | | 403 de 403 archivos, configuración igual |
 
 El control remoto con el puerto ocupado también cortaba el chat al abrir: corregido leyendo el código, sin prueba propia. `registros/bot.txt` guarda si cada chat conecta, cuántos mensajes llegan y se leen, y los errores de la voz; nunca los mensajes ni los nombres de quienes escriben.
+
+## Versión 1.0.7: la app no se traba con un juego pesado abierto (28 de diciembre de 2026)
+
+En la captura de un amigo la app iba a 30 fps, con 33,3 ms por imagen y 4204 imágenes perdidas. Con el juego llenando la tarjeta gráfica, el motor esperaba en dos sitios: al mostrar la vista previa (`Present`) y al traer la imagen para grabar (`Map`). Mientras esperaba, mover una fuente o pulsar un botón también esperaba.
+
+Medido con un juego de prueba en Windows Server 2022 y 2025 en la nube, sin tarjeta gráfica (todo se dibuja por procesador):
+
+| Prueba | 1.0.6 | 1.0.7 |
+| --- | --- | --- |
+| Motor con un juego ligero | 56 a 60 fps, 1 a 13 ms | 60 fps, 0,2 a 0,3 ms |
+| Motor con la tarjeta saturada | 0 a 49 fps, hasta 120 ms | 51 a 60 fps, 0,1 a 0,3 ms (una medida de arranque, 29 fps) |
+| Peor espera al mover la captura | 179 a 196 ms | 1 a 6 ms |
+| Imágenes distintas grabadas, juego ligero | 191 y 248 | 341 a 454 |
+| Imágenes distintas grabadas, tarjeta saturada | 30 a 148 | 31 a 74: aquí el límite es la tarjeta |
+
+También se corrigió: la captura automática elegía la propia ventana de Nora; FiveM no se encontraba si cambiaba su número de edición; la captura saltaba al centro al moverla antes de la primera imagen; si la tarjeta gráfica se reinicia, el motor se vuelve a abrir solo; y, en automático, un juego ya abierto quedaba en negro hasta volver a él.
