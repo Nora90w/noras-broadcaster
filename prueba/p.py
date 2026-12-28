@@ -32,7 +32,7 @@ def corre(v,exe,sel=None,modo='window',peso=20,botones=False):
         print(f"{et:38} fps {[round(e['fps']) for e in d]} ms {[round(e['ms'],1) for e in d]} atrasados {d[-1]['atrasados']} | mover: mediana {t[60]:.0f} peor {t[-1]:.0f} ms | grabar arranca en {g:.0f} ms | imagen {viva*100:.0f} % | tamano {tam} | cuadros distintos {cu[-1].split()[0] if cu else '?'}",flush=True)
         for x in m.events:
             if x['ev'] in('aviso','fallo') : print('   ',x.get('texto'))
-        print('   ',[x['texto'].strip() for x in m.events if x['ev']=='registro'][:8],flush=True)
+        print('   ',[x['texto'].strip() for x in m.events if x['ev']=='registro'][-7:],flush=True)
     except Exception:
         traceback.print_exc(); print(et,'FALLA',[x.get('texto') for x in (m.events if m else []) if x['ev'] in('registro','aviso','fallo')][-20:],flush=True)
     finally:
@@ -57,7 +57,5 @@ def botones_(m,vid,et):
     r['archivos']={f:os.path.getsize(O+'/'+f) for f in os.listdir(O) if f.endswith(('.mp4','directo.mkv'))}
     print('BOTONES',json.dumps(r,ensure_ascii=False),flush=True)
 parte=sys.argv[1]
-for v in ('viejo','nuevo','viejo','nuevo'):
-    if parte=='cs2': corre(v,'cs2.exe',peso=1)
-    if parte=='discord-fivem': corre(v,'FiveM_b3258_GTAProcess.exe',peso=1)
-    if parte=='retrac-pesado': corre(v,'RetracClient.exe',modo='any_fullscreen',peso=1)
+for v in ('nuevo','nuevo'):
+    corre(v,{'cs2':'cs2.exe','discord-fivem':'FiveM_b3258_GTAProcess.exe','retrac-pesado':'RetracClient.exe'}[parte],peso=1)
