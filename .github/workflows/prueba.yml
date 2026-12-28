@@ -12,7 +12,7 @@ jobs:
         run: |
           Invoke-WebRequest https://github.com/Nora90w/noras-broadcaster/releases/download/v1.0.6/NorasBroadcaster-1.0.6-Windows.exe -OutFile i.exe
           7z x -y -oinst i.exe | Out-Null
-          Copy-Item -Recurse inst/motor viejo; Copy-Item -Recurse inst/motor nuevo; Copy-Item prueba/nuevo.exe nuevo/bin/64bit/nora-nucleo.exe -Force
+          Copy-Item -Recurse inst/motor viejo; Copy-Item -Recurse inst/motor nuevo; Copy-Item prueba/nuevo.exe nuevo/bin/64bit/nora-nucleo.exe -Force; Copy-Item -Recurse inst/motor intermedio; Copy-Item prueba/viejo.exe intermedio/bin/64bit/nora-nucleo.exe -Force
           Get-CimInstance Win32_VideoController | Format-List Name,CurrentHorizontalResolution,CurrentRefreshRate,DriverVersion
       - run: prueba/pres.exe
       - run: python -u prueba/p.py ${{ matrix.parte }}
