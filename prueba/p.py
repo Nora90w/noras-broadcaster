@@ -5,10 +5,11 @@ print('pantalla',u.GetSystemMetrics(0),u.GetSystemMetrics(1),flush=True)
 J={'cs2.exe':'juego.exe','RetracClient.exe':'juego.exe','FiveM_b3258_GTAProcess.exe':'juego.exe','Discord.exe':'g.exe','FortniteClient-Win64-Shipping.exe':'juego.exe'}
 for n,o in J.items(): shutil.copy(f'{A}/{o}',f'{A}/{n}')
 shutil.copy(A+'/app.exe',A+'/nora-ventana.exe')
+N=[0]
 def corre(v,exe,sel=None,modo='window',peso=20,botones=False):
-    j=a=m=None; et=f'{v}-{exe[:7]}-{modo}-{peso}'
+    N[0]+=1; j=a=m=None; et=f'{N[0]}{v}-{exe[:7]}-{modo}-{peso}'
     try:
-        j=subprocess.Popen([f'{A}/{exe}','75',str(peso),'0',f'{O}/{et}-juego.txt'],env={**os.environ,'NORMAL':'1'},stdout=subprocess.DEVNULL); time.sleep(3)
+        j=subprocess.Popen([f'{A}/{exe}','75',str(peso),'0',f'{O}/{et}-juego.txt','2','0','16.6'],env={**os.environ,'NORMAL':'1'},stdout=subprocess.DEVNULL); time.sleep(3)
         m=Motor(f'{R}/{v}/bin/64bit/nora-nucleo.exe',f'{R}/{v}',f'{O}/cfg-{et}'); m.wait('listo',limit=40)
         aj={'capture_mode':modo,'window':f'Juego de prueba de Nora:JuegoDeNora:{sel or exe}'}
         doc=lambda x:{'fps':60,'juego':False,'lienzos':[{'id':'v','w':720,'h':1280,'escena':'e'}],'fuentes':[{'id':'p','nombre':'p','tipo':'game_capture','ajustes':aj}],'escenas':[{'id':'e','lienzo':'v','elementos':[{'id':'1','fuente':'p','x':x,'y':100,'w':720,'h':405}]}],'transicion':{'tipo':'cut_transition','ms':0}}
@@ -56,7 +57,7 @@ def botones_(m,vid,et):
     r['archivos']={f:os.path.getsize(O+'/'+f) for f in os.listdir(O) if f.endswith(('.mp4','directo.mkv'))}
     print('BOTONES',json.dumps(r,ensure_ascii=False),flush=True)
 parte=sys.argv[1]
-for v in ('viejo','nuevo'):
-    if parte=='cs2': corre(v,'cs2.exe',botones=v=='nuevo')
-    if parte=='discord-fivem': corre(v,'Discord.exe'); corre(v,'FiveM_b3258_GTAProcess.exe','FiveM_b2802_GTAProcess.exe')
-    if parte=='retrac-pesado': corre(v,'RetracClient.exe',modo='any_fullscreen'); corre(v,'FortniteClient-Win64-Shipping.exe',peso=400)
+for v in ('viejo','nuevo','viejo','nuevo'):
+    if parte=='cs2': corre(v,'cs2.exe',peso=1)
+    if parte=='discord-fivem': corre(v,'FiveM_b3258_GTAProcess.exe',peso=1)
+    if parte=='retrac-pesado': corre(v,'RetracClient.exe',modo='any_fullscreen',peso=1)
