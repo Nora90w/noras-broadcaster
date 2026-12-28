@@ -5,7 +5,7 @@ class CR(C.Structure): _fields_=[('Flags',W.DWORD),('Type',W.DWORD),('TargetName
 b=K.encode('utf-16-le'); c=CR(0,1,'control-remoto.noras-broadcaster',None,W.FILETIME(),len(b),b,3,0,None,None,'control-remoto'); print('clave',C.windll.advapi32.CredWriteW(C.byref(c),0))
 d=json.load(open(F,encoding='utf-8'))
 d['remoto']={'on':True,'celular':False,'puerto':4747}; d['grabar']['carpeta']=G; d['grabar']['formatos']=['mp4']; d['repeticion']['segundos']=8
-d['fuentes'].append({'id':'j','tipo':'game_capture','nombre':'Juego','ajustes':{'capture_mode':'any_fullscreen' if modo=='normal' else 'window','window':'Juego de prueba de Nora:JuegoDeNora:cs2.exe'},'filtros':[],'audio':{'volumen':1,'pistas':1}})
+d['fuentes'].append({'id':'j','tipo':'game_capture','nombre':'Juego','ajustes':{'capture_mode':'any_fullscreen' if modo!='tarjeta' else 'window','window':'Juego de prueba de Nora:JuegoDeNora:cs2.exe'},'filtros':[],'audio':{'volumen':1,'pistas':1}})
 e=[x for x in d['escenas'] if x['lienzo']=='h'][0]; e['elementos']=[{'id':'ej','fuente':'j','x':300,'y':200,'w':1200,'h':675,'giro':0,'izq':0,'arr':0,'der':0,'aba':0,'encaje':'dentro','on':True}]; d['lienzos'][0]['escena']=e['id']
 json.dump(d,open(F,'w',encoding='utf-8'))
 def api(r,x=None):
@@ -48,7 +48,7 @@ def arrastra(x,y,dx,dy):
 X,Y=(int(v) for v in os.environ.get('PUNTO','512,200').split(','))
 arrastra(X,Y,60,30); foto('salida/a3'); arrastra(X+60,Y+30,-90,-20)
 for i in range(4): time.sleep(2); m=motor() or {}; print('motor',json.dumps({k:m[k] for k in m if not isinstance(m[k],(list,dict))})[:400],flush=True)
-if modo=='normal':
+if modo!='tarjeta':
     ac('pausar'); time.sleep(1); ac('pausar'); time.sleep(1); ac('cortar'); time.sleep(3); ac('foto',lienzo='h'); ac('guardar_repeticion'); time.sleep(3)
 else: time.sleep(22); ac('guardar_repeticion'); time.sleep(3); print('estado',{k:api('/api/estado').get(k) for k in('graba','repite')})
 foto('salida/a2')

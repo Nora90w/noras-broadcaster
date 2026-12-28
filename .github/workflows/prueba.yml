@@ -3,14 +3,16 @@ on: {push: {branches: [prueba-1.0.7]}}
 permissions: {contents: read}
 jobs:
   app:
-    strategy: {fail-fast: false, matrix: {os: [windows-2022, windows-2025], modo: [normal, tarjeta]}}
+    strategy: {fail-fast: false, matrix: {os: [windows-2022, windows-2025], modo: [normal, tarjeta, limpia, desde5]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: |
-          Invoke-WebRequest https://github.com/Nora90w/noras-broadcaster/releases/download/v1.0.6/NorasBroadcaster-1.0.6-Windows.exe -OutFile i.exe
+          $v = if('${{ matrix.modo }}' -eq 'desde5'){'1.0.5'}else{'1.0.6'}
+          Invoke-WebRequest "https://github.com/Nora90w/noras-broadcaster/releases/download/v$v/NorasBroadcaster-$v-Windows.exe" -OutFile i.exe
+          if('${{ matrix.modo }}' -eq 'limpia'){ Copy-Item prueba/completo.exe i.exe -Force }
           ./prueba/app.ps1 ${{ matrix.modo }}
       - uses: actions/upload-artifact@v4
         if: always()

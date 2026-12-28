@@ -1,7 +1,7 @@
 {
  "version": "1.0.7",
  "archivos": {
-  "noras-broadcaster.exe": "be59b75bffe0f700151f9cf0af6f033f573323d03ebe1b5269c77a7386404290",
+  "noras-broadcaster.exe": "06ec0cd891d0c56c7a57a20ef48c7a3cc73be4541bfac85690e2a172cbd7cb84",
   "motor\\bin\\64bit\\avcodec-62.dll": "f33398fccfc88c3ce6c1432282c696ce3dc53dd37ab67d94664e36d90881a959",
   "motor\\bin\\64bit\\avdevice-62.dll": "44452a7ba3138786490389c51b2763d9e6ba9724c6c70d20215694754a1a0d76",
   "motor\\bin\\64bit\\avfilter-11.dll": "32f41403487ca9c7027959a212c626281efb7a61430b5d0381ea116ed34f4534",
@@ -11,7 +11,7 @@
   "motor\\bin\\64bit\\libcurl.dll": "60d290d15c071e06e34525905ebd83a85f666c8dfab5dcbb78d54ca06a611fe2",
   "motor\\bin\\64bit\\librist.dll": "577b49c650d6d81242c444ac0ba39073d23aa74eb3bea9be18db3d37e6856f8b",
   "motor\\bin\\64bit\\libx264-164.dll": "2ece01d406a7349a73b14f14f8107893a4bf146856c7a715dd365b6360970d45",
-  "motor\\bin\\64bit\\nora-nucleo.exe": "c94b4cf622f5b687aaa98c30ae3a99fa984b485207c25659538da4bcbbceec66",
+  "motor\\bin\\64bit\\nora-nucleo.exe": "735ec1632f8d1bbaf92a5743887586757d8ed54ebcd354229e2dd794f13066b1",
   "motor\\bin\\64bit\\srt.dll": "a5687046579d3246145e4a13248b7c98fc1d407e7acd2abb20fd40998beb6097",
   "motor\\bin\\64bit\\swresample-6.dll": "8c08feb5fba01d9f2ee3a105df5ed771811c72629ad68a6cff0301ed3aa186aa",
   "motor\\bin\\64bit\\swscale-9.dll": "80a4e580b67fd2c4367458691049dea21b684bb45bb7475d9d7f6a0fbf79447e",
