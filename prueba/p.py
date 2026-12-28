@@ -57,5 +57,5 @@ def botones_(m,vid,et):
     r['archivos']={f:os.path.getsize(O+'/'+f) for f in os.listdir(O) if f.endswith(('.mp4','directo.mkv'))}
     print('BOTONES',json.dumps(r,ensure_ascii=False),flush=True)
 parte=sys.argv[1]
-for v in ('nuevo','nuevo'):
-    corre(v,{'cs2':'cs2.exe','discord-fivem':'FiveM_b3258_GTAProcess.exe','retrac-pesado':'RetracClient.exe'}[parte],peso=1)
+for v in ('viejo','nuevo','viejo','nuevo'):
+    corre(v,{'cs2':'cs2.exe','discord-fivem':'FiveM_b3258_GTAProcess.exe','retrac-pesado':'RetracClient.exe'}[parte],peso=1 if parte!='retrac-pesado' else 60,botones=v=='nuevo' and parte=='cs2')
