@@ -14,6 +14,7 @@ jobs:
           7z x -y -oinst i.exe | Out-Null
           Copy-Item -Recurse inst/motor viejo; Copy-Item -Recurse inst/motor nuevo; Copy-Item prueba/nuevo.exe nuevo/bin/64bit/nora-nucleo.exe -Force
           Get-CimInstance Win32_VideoController | Format-List Name,CurrentHorizontalResolution,CurrentRefreshRate,DriverVersion
+      - run: prueba/pres.exe
       - run: python -u prueba/p.py ${{ matrix.parte }}
       - uses: actions/upload-artifact@v4
         if: always()
