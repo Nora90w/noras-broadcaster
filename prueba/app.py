@@ -29,13 +29,24 @@ for _ in range(20):
     time.sleep(1)
     if 'falla' not in api('/api/estado'): break
 time.sleep(4); print('motor',json.dumps(motor())[:700]); print('posicion',pos())
-foto('salida/a1')
 ac('grabar',on=True); ac('repeticion',on=True)
-u=C.windll.user32; t=[]
+u=C.windll.user32; u.SetProcessDPIAware(); vs=[]
+@C.WINFUNCTYPE(W.BOOL,W.HWND,W.LPARAM)
+def cada(h,_):
+    if u.IsWindowVisible(h):
+        r=W.RECT(); n=C.create_unicode_buffer(90); u.GetWindowRect(h,C.byref(r)); u.GetWindowTextW(h,n,90); q=W.DWORD(); u.GetWindowThreadProcessId(h,C.byref(q)); vs.append((h,n.value,q.value,(r.left,r.top,r.right,r.bottom)))
+    return True
+u.EnumWindows(cada,0); print('ventanas',[x for x in vs if x[1]])
+pid=int(S.run(['powershell','-NoProfile','-Command','(Get-Process nora-ventana).Id'],capture_output=True,text=True).stdout.split()[0])
+h=max((x for x in vs if x[2]==pid),key=lambda x:(x[3][2]-x[3][0])*(x[3][3]-x[3][1]))[0]
+foto('salida/a0'); u.SetWindowPos(h,-1,0,0,1024,740,0x40); u.SetForegroundWindow(h); time.sleep(4); foto('salida/a1')
 def raton(x,y,f=0): u.SetCursorPos(x,y); f and u.mouse_event(f,0,0,0,0)
-raton(512,250); time.sleep(.2); raton(512,250,2); time.sleep(.1)
-for i in range(30): raton(512+i*3,250+i,0); time.sleep(.03)
-time.sleep(.1); raton(599,279,4); time.sleep(1.5); print('despues de mover',pos())
+def arrastra(x,y,dx,dy):
+    raton(x,y); time.sleep(.2); raton(x,y,2); time.sleep(.1); peor=0
+    for i in range(1,41): raton(x+dx*i//40,y+dy*i//40); time.sleep(.025)
+    time.sleep(.1); raton(x+dx,y+dy,4); time.sleep(1.5); print('despues de mover',(dx,dy),pos(),flush=True)
+X,Y=(int(v) for v in os.environ.get('PUNTO','512,200').split(','))
+arrastra(X,Y,60,30); foto('salida/a3'); arrastra(X+60,Y+30,-90,-20)
 for i in range(4): time.sleep(2); m=motor() or {}; print('motor',json.dumps({k:m[k] for k in m if not isinstance(m[k],(list,dict))})[:400],flush=True)
 if modo=='normal':
     ac('pausar'); time.sleep(1); ac('pausar'); time.sleep(1); ac('cortar'); time.sleep(3); ac('foto',lienzo='h'); ac('guardar_repeticion'); time.sleep(3)
