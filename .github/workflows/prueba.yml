@@ -1,0 +1,20 @@
+name: prueba
+on: {push: {branches: [prueba-1.0.7]}}
+permissions: {contents: read}
+jobs:
+  windows:
+    strategy: {fail-fast: false, matrix: {os: [windows-2022, windows-2025], parte: [cs2, discord-fivem, retrac-pesado]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Nora90w/noras-broadcaster/releases/download/v1.0.6/NorasBroadcaster-1.0.6-Windows.exe -OutFile i.exe
+          7z x -y -oinst i.exe | Out-Null
+          Copy-Item -Recurse inst/motor viejo; Copy-Item -Recurse inst/motor nuevo; Copy-Item prueba/nuevo.exe nuevo/bin/64bit/nora-nucleo.exe -Force
+          Get-CimInstance Win32_VideoController | Format-List Name,CurrentHorizontalResolution,CurrentRefreshRate,DriverVersion
+      - run: python -u prueba/p.py ${{ matrix.parte }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "salida-${{ matrix.os }}-${{ matrix.parte }}", path: salida, if-no-files-found: ignore}
