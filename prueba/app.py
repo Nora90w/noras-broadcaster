@@ -39,7 +39,7 @@ def cada(h,_):
 u.EnumWindows(cada,0); print('ventanas',[x for x in vs if x[1]])
 pid=int(S.run(['powershell','-NoProfile','-Command','(Get-Process nora-ventana).Id'],capture_output=True,text=True).stdout.split()[0])
 h=max((x for x in vs if x[2]==pid),key=lambda x:(x[3][2]-x[3][0])*(x[3][3]-x[3][1]))[0]
-foto('salida/a0'); u.SetWindowPos(h,-1,0,0,1024,740,0x40); u.SetForegroundWindow(h); time.sleep(4); foto('salida/a1')
+foto('salida/a0'); print('arriba',u.SetWindowPos(W.HWND(h),C.c_void_p(-1),0,0,1024,740,0x40)); u.SetForegroundWindow(h); time.sleep(4); foto('salida/a1')
 def raton(x,y,f=0): u.SetCursorPos(x,y); f and u.mouse_event(f,0,0,0,0)
 def arrastra(x,y,dx,dy):
     raton(x,y); time.sleep(.2); raton(x,y,2); time.sleep(.1); peor=0
