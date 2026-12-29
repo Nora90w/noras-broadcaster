@@ -1,0 +1,66 @@
+{
+  "destinos": [
+    {
+      "bitrate": 0,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "lienzo": "c3j3edu",
+      "nombre": "Kick",
+      "on": true,
+      "sitio": "Kick",
+      "url": "rtmps://fa723fc1b171.global-contribute.live-video.net:443/app"
+    },
+    {
+      "bitrate": 0,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lienzo": "1b0pww4",
+      "nombre": "TikTok",
+      "on": true,
+      "sitio": "TikTok",
+      "url": "rtmps://push-rtmp-f5-sg01.tiktokcdn.com:443/game"
+    }
+  ],
+  "fps": 60,
+  "fps_den": 1,
+  "fps_tipo": "comun",
+  "grabar": {
+    "al_transmitir": false,
+    "audio": 0,
+    "audio_tipo": "aac",
+    "bitrate": 20000,
+    "calidad": "igual",
+    "carpeta": "C:\\Users\\otra\\Videos\\Nora's Broadcaster",
+    "cortar_min": 0,
+    "formatos": [
+      "mkv"
+    ],
+    "lienzos": [],
+    "mantener": false,
+    "pistas": 1,
+    "qp": 20
+  },
+  "nombre": "perfil-de-prueba",
+  "nora": "perfil",
+  "repeticion": {
+    "al_transmitir": false,
+    "bitrate": 20000,
+    "calidad": "grabar",
+    "formatos": [
+      "mp4"
+    ],
+    "mantener": false,
+    "mb": 512,
+    "qp": 20,
+    "segundos": 30
+  },
+  "salida": {
+    "audio": 160,
+    "avanzado": {},
+    "bitrate": 6000,
+    "calidad": "minimo",
+    "clave_seg": 2,
+    "codec": "h264",
+    "codificador": "auto",
+    "juego": false,
+    "retraso": 0
+  }
+}
