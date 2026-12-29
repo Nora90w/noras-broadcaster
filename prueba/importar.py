@@ -35,7 +35,7 @@ def teclas(*l):
 h,p,w=abrir(); foto('a'); estado('recien instalada')
 def perfiles(): clic(p,w-25,48); clic(p,92,429)
 if modo=='ajustes': perfiles(); foto('b'); clic(p,612,396)
-else: clic(p,265,16); foto('b'); teclas(0x26); teclas(0x26); foto('b2'); teclas(0x0D)
+else: clic(p,222,16); foto('b'); [teclas(0x28) for _ in range(4)]; foto('b2'); teclas(0x0D)
 time.sleep(3); foto('c')
 S.run(['powershell','-NoProfile','-Command',f"Set-Clipboard '{A}'"]); teclas(0x11,0x56); time.sleep(.5); foto('d'); teclas(0x0D)
 time.sleep(1); foto('e'); estado('1 s despues'); time.sleep(4); foto('f'); estado('5 s despues')

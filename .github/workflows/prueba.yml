@@ -3,13 +3,13 @@ on: {push: {branches: [prueba-importar]}}
 permissions: {contents: read}
 jobs:
   app:
-    strategy: {fail-fast: false, matrix: {os: [windows-2022, windows-2025], modo: [ajustes, menu]}}
+    strategy: {fail-fast: false, matrix: {os: [windows-2025], modo: [ajustes, menu], version: [1.0.5, 1.0.6, 1.0.7]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: |
-          if(Test-Path prueba/completo.exe){ Copy-Item prueba/completo.exe i.exe } else { Invoke-WebRequest "https://github.com/Nora90w/noras-broadcaster/releases/download/v1.0.7/NorasBroadcaster-1.0.7-Windows.exe" -OutFile i.exe }
+          if(Test-Path prueba/completo.exe){ Copy-Item prueba/completo.exe i.exe } else { Invoke-WebRequest "https://github.com/Nora90w/noras-broadcaster/releases/download/v${{ matrix.version }}/NorasBroadcaster-${{ matrix.version }}-Windows.exe" -OutFile i.exe }
           Start-Process ./i.exe '/S' -Wait
           python -u prueba/importar.py ${{ matrix.modo }}
