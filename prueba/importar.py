@@ -13,7 +13,7 @@ def leer(n):
     except Exception as e: return {'falla':repr(e)}
 def estado(m):
     e,g=leer('estudio.json'),leer('guardados.json')
-    print('ESTADO',m,'| en uso:',e.get('perfil',e),'| destinos:',[x['nombre'] for x in e.get('destinos',[])],'| guardados:',{k:list(v) if isinstance(v,dict) else v for k,v in g.items()},'|',procs(),flush=True)
+    print('ESTADO',m,'| en uso:',e.get('perfil',e),'| destinos:',[x['nombre'] for x in e.get('destinos',[])],'| escenas:',len(e.get('escenas',[])),'| guardados:',{k:list(v) if isinstance(v,dict) else v for k,v in g.items()},'|',procs(),flush=True)
 def ventana():
     pid=[int(x.split(':')[1]) for x in procs().split() if x.startswith('nora-ventana:')]; vs=[]
     @C.WINFUNCTYPE(W.BOOL,W.HWND,W.LPARAM)
@@ -34,12 +34,20 @@ def teclas(*l):
     time.sleep(.4)
 h,p,w=abrir(); foto('a'); estado('recien instalada')
 def perfiles(): clic(p,w-25,48); clic(p,92,429)
-if modo=='ajustes': perfiles(); foto('b'); clic(p,612,396)
-else: clic(p,222,16); foto('b'); [teclas(0x28) for _ in range(4)]; foto('b2'); teclas(0x0D)
+if modo=='todo':
+    # Un estudio.json entero, como el de un respaldo: trae escenas y destinos juntos.
+    d=leer('estudio.json'); d.update({k:v for k,v in leer(A).items() if k in('destinos','salida','grabar','repeticion')}); e=dict(d['escenas'][0]); e.update(id='extra',nombre='Escena del respaldo'); d['escenas'].append(e)
+    A=os.path.join(os.path.dirname(A),'estudio.json'); json.dump(d,open(A,'w',encoding='utf-8'))
+if modo=='atascado':
+    clic(p,162,48); perfiles(); foto('b')
+    n=int([x for x in procs().split() if x.startswith('nora-nucleo:')][0].split(':')[1]); k=C.windll.kernel32; k.OpenProcess.restype=W.HANDLE; hp=k.OpenProcess(0x1F0FFF,False,n)
+    clic(p,612,396); time.sleep(2); print('congelar motor',C.windll.ntdll.NtSuspendProcess(W.HANDLE(hp)))
+elif modo in('ajustes','todo'): perfiles(); foto('b'); clic(p,612,396)
+else: clic(p,222,16); foto('b'); clic(p,237,176)
 time.sleep(3); foto('c')
 S.run(['powershell','-NoProfile','-Command',f"Set-Clipboard '{A}'"]); teclas(0x11,0x56); time.sleep(.5); foto('d'); teclas(0x0D)
 time.sleep(1); foto('e'); estado('1 s despues'); time.sleep(4); foto('f'); estado('5 s despues')
-if modo!='ajustes': perfiles(); foto('g')
+if modo=='menu': perfiles(); foto('g')
 time.sleep(3); S.run('taskkill /f /im noras-broadcaster.exe /im nora-ventana.exe /im nora-nucleo.exe',shell=True); time.sleep(2)
 h,p,w=abrir(); perfiles(); foto('h'); estado('reabierta')
 for f in glob.glob(F+'/**/*.txt',recursive=True)+glob.glob(F+'/**/*.log',recursive=True): print('---',f); print(open(f,encoding='utf-8',errors='replace').read()[-2500:])
