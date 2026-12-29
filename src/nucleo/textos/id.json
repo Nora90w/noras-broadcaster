@@ -262,7 +262,6 @@
 "Lienzos": "Kanvas",
 "Lienzos que se graban": "Kanvas yang direkam",
 "Limpiar la lista": "Bersihkan daftar",
-"Listo.": "Selesai.",
 "Llenar la pantalla": "Penuhi layar",
 "Llenar y recortar lo que sobra": "Penuhi dan potong sisanya",
 "Lo estás escuchando": "Kamu sedang mendengarnya",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Belum ada donasi sungguhan yang masuk.",
 "Cuánto vale cada una": "Nilai masing-masing",
 "Aspecto": "Tampilan",
-"Volver a {0}": "Kembali ke {0}"
+"Volver a {0}": "Kembali ke {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Profil “{0}” diimpor dan sedang dipakai. Isinya tidak termasuk adegan dan kunci siaran: masukkan lagi kuncinya di setiap tujuan.",
+"Colección «{0}» importada y en uso.": "Koleksi “{0}” diimpor dan sedang dipakai."
 }

@@ -59,6 +59,7 @@ pub struct App {
     pub sucesos: VecDeque<Value>,
     pub social: Value,
     pub guardados: Value,
+    pub por_guardar: bool,
     pub pregunta: Option<Pregunta>,
     pub nueva: Option<Value>,
     pub bajando: Option<f64>,
@@ -136,6 +137,10 @@ impl App {
     }
     pub fn pedir(&mut self, que: &str, datos: Value, f: impl FnOnce(&mut App, R) + 'static) {
         self.orden(que, datos, Box::new(f), true);
+    }
+    /// Lo que no depende del motor, como abrir un archivo o guardar los perfiles: no espera a que el motor termine con un cambio.
+    pub fn pedir_ya(&mut self, que: &str, datos: Value, f: impl FnOnce(&mut App, R) + 'static) {
+        self.orden(que, datos, Box::new(f), false);
     }
     /// Pide algo y solo avisa si falla.
     pub fn mandar(&mut self, que: &str, datos: Value) {

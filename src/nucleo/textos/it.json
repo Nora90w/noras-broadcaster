@@ -262,7 +262,6 @@
 "Lienzos": "Tele",
 "Lienzos que se graban": "Tele da registrare",
 "Limpiar la lista": "Svuota la lista",
-"Listo.": "Fatto.",
 "Llenar la pantalla": "Riempi lo schermo",
 "Llenar y recortar lo que sobra": "Riempi e taglia quello che avanza",
 "Lo estás escuchando": "Lo stai ascoltando",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Non è ancora arrivata nessuna donazione vera.",
 "Cuánto vale cada una": "Quanto vale ognuna",
 "Aspecto": "Aspetto",
-"Volver a {0}": "Torna a {0}"
+"Volver a {0}": "Torna a {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Profilo «{0}» importato e in uso. Non contiene scene né chiavi di trasmissione: inserisci di nuovo le chiavi in ogni destinazione.",
+"Colección «{0}» importada y en uso.": "Raccolta «{0}» importata e in uso."
 }

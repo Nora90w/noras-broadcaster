@@ -262,7 +262,6 @@
 "Lienzos": "Холсты",
 "Lienzos que se graban": "Холсты для записи",
 "Limpiar la lista": "Очистить список",
-"Listo.": "Готово.",
 "Llenar la pantalla": "Заполнить экран",
 "Llenar y recortar lo que sobra": "Заполнить и обрезать лишнее",
 "Lo estás escuchando": "Ты это слышишь",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Настоящих донатов ещё не было.",
 "Cuánto vale cada una": "Сколько стоит каждый",
 "Aspecto": "Внешний вид",
-"Volver a {0}": "Вернуть {0}"
+"Volver a {0}": "Вернуть {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Профиль «{0}» импортирован и используется. В нём нет сцен и ключей трансляции: введи ключи снова в каждом направлении.",
+"Colección «{0}» importada y en uso.": "Коллекция «{0}» импортирована и используется."
 }

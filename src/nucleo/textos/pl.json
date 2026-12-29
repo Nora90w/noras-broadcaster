@@ -262,7 +262,6 @@
 "Lienzos": "Płótna",
 "Lienzos que se graban": "Nagrywane płótna",
 "Limpiar la lista": "Wyczyść listę",
-"Listo.": "Gotowe.",
 "Llenar la pantalla": "Wypełnij ekran",
 "Llenar y recortar lo que sobra": "Wypełnij i przytnij nadmiar",
 "Lo estás escuchando": "Słyszysz to",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Nie przyszła jeszcze żadna prawdziwa darowizna.",
 "Cuánto vale cada una": "Ile warta jest każda",
 "Aspecto": "Wygląd",
-"Volver a {0}": "Wróć do {0}"
+"Volver a {0}": "Wróć do {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Profil „{0}” zaimportowany i w użyciu. Nie zawiera scen ani kluczy transmisji: wpisz klucze ponownie w każdym celu.",
+"Colección «{0}» importada y en uso.": "Kolekcja „{0}” zaimportowana i w użyciu."
 }
