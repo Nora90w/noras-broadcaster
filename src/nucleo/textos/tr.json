@@ -262,7 +262,6 @@
 "Lienzos": "Tuvaller",
 "Lienzos que se graban": "Kaydedilen tuvaller",
 "Limpiar la lista": "Listeyi temizle",
-"Listo.": "Tamam.",
 "Llenar la pantalla": "Ekranı doldur",
 "Llenar y recortar lo que sobra": "Doldur ve fazlasını kırp",
 "Lo estás escuchando": "Bunu dinliyorsun",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Henüz gerçek bir bağış gelmedi.",
 "Cuánto vale cada una": "Her biri ne kadar eder",
 "Aspecto": "Görünüm",
-"Volver a {0}": "{0}'a dön"
+"Volver a {0}": "{0}'a dön",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "“{0}” profili içe aktarıldı ve kullanılıyor. Sahneleri ve yayın anahtarlarını içermez: anahtarları her hedefe yeniden gir.",
+"Colección «{0}» importada y en uso.": "“{0}” koleksiyonu içe aktarıldı ve kullanılıyor."
 }

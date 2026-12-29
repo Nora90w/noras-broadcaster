@@ -262,7 +262,6 @@
 "Lienzos": "Canvases",
 "Lienzos que se graban": "Canvases to record",
 "Limpiar la lista": "Clear the list",
-"Listo.": "Done.",
 "Llenar la pantalla": "Fill the screen",
 "Llenar y recortar lo que sobra": "Fill and crop the rest",
 "Lo estás escuchando": "You are hearing it",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "No real donation has arrived yet.",
 "Cuánto vale cada una": "How much each one is worth",
 "Aspecto": "Look",
-"Volver a {0}": "Back to {0}"
+"Volver a {0}": "Back to {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Profile “{0}” imported and in use. It does not include scenes or stream keys: enter the keys again in each destination.",
+"Colección «{0}» importada y en uso.": "Collection “{0}” imported and in use."
 }

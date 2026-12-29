@@ -67,16 +67,21 @@ export async function importar() {
     // Los archivos de antes traían todo junto: se separa en sus dos partes.
     const clases = x.nora ? [x.nora] : ['coleccion', 'perfil']
     if (!clases.every((c) => JUEGOS[c]?.partes.every((k) => x[k] !== undefined))) throw t('Ese archivo no es de Nora’s Broadcaster.')
-    for (const c of clases) sumar(c, base, tomar(x, c))
+    // Si trae las dos partes basta un aviso, el de la colección.
+    const quedo = clases.map((c) => sumar(c, base, tomar(x, c)))
+    avisarImportado(clases[0], quedo[0])
   } catch (e) { avisar(e instanceof SyntaxError ? t('Ese archivo está dañado.') : e, true) }
 }
 function sumar(clase, base, datos) {
   let n = base, i = 2
   while (nombres(clase).includes(n)) n = `${base} ${i++}`
   app.guardados[clase][n] = datos
+  // Primero queda guardado; después se pone en uso.
+  guardar()
   usar(clase, n)
-  avisar(t('Listo.'))
+  return app.doc[clase] === n && n
 }
+const avisarImportado = (clase, n) => n && avisar(t(clase === 'perfil' ? 'Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.' : 'Colección «{0}» importada y en uso.', n))
 /** Al abrir: separa los perfiles de versiones anteriores, que guardaban todo junto. */
 export function traerViejos() {
   const v = JSON.parse(localStorage.getItem('perfiles') ?? '{}')
@@ -91,7 +96,7 @@ export async function deObs({ nombre, ruta }) {
   if (!libre()) return
   try {
     const { doc, faltan } = desdeObs(JSON.parse(await invoke('leer_archivo', { ruta })), { sistema: app.sistema, tipos: app.tipos.fuentes.map((x) => x.tipo), filtros: app.tipos.filtros.map((x) => x.tipo), lienzos: $state.snapshot(app.doc.lienzos), transicion: $state.snapshot(app.doc.transicion) }, uid)
-    sumar('coleccion', nombre, doc)
+    avisarImportado('coleccion', sumar('coleccion', nombre, doc))
     if (faltan.length) avisar(t('Esto de OBS no se pudo traer: {0}', faltan.join(', ')), true)
   } catch (e) { avisar(e instanceof SyntaxError ? t('Ese archivo está dañado.') : e, true) }
 }

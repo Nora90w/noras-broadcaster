@@ -262,7 +262,6 @@
 "Lienzos": "Telas",
 "Lienzos que se graban": "Telas que são gravadas",
 "Limpiar la lista": "Limpar a lista",
-"Listo.": "Pronto.",
 "Llenar la pantalla": "Preencher a tela",
 "Llenar y recortar lo que sobra": "Preencher e cortar o que sobra",
 "Lo estás escuchando": "Você está ouvindo",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Ainda não chegou nenhuma doação de verdade.",
 "Cuánto vale cada una": "Quanto vale cada uma",
 "Aspecto": "Aparência",
-"Volver a {0}": "Voltar a {0}"
+"Volver a {0}": "Voltar a {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Perfil “{0}” importado e em uso. Ele não traz cenas nem chaves de transmissão: coloque as chaves de novo em cada destino.",
+"Colección «{0}» importada y en uso.": "Coleção “{0}” importada e em uso."
 }

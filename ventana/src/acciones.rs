@@ -498,8 +498,14 @@ impl App {
         !self.en_marcha("")
     }
     fn guardar_juegos(&mut self) {
-        let datos = self.guardados.clone();
-        self.mandar("guardar_guardados", json!({ "datos": datos }));
+        // Una sola escritura con lo último: dos seguidas podrían llegar al disco en otro orden.
+        if !std::mem::replace(&mut self.por_guardar, true) {
+            slint::Timer::single_shot(std::time::Duration::ZERO, || crate::estado::solo(|a| {
+                a.por_guardar = false;
+                let datos = a.guardados.clone();
+                a.pedir_ya("guardar_guardados", json!({ "datos": datos }), |a, r| if let Err(e) = r { a.avisar(e, true) });
+            }));
+        }
     }
     fn poner_juego(&mut self, clase: &str, nombre: &str, datos: &Value) {
         let mut d = self.doc.clone();
@@ -524,7 +530,8 @@ impl App {
         if self.doc[clase] == nombre || !self.guardados[clase][nombre].is_object() || !self.libre_juego() {
             return;
         }
-        let datos = self.guardados[clase].as_object_mut().unwrap().remove(nombre).unwrap();
+        // La copia se queda también en `guardados`: si la app se cierra antes de escribir el documento, el perfil no se pierde.
+        let datos = self.guardados[clase][nombre].clone();
         self.guardados[clase][self.doc.s(clase)] = tomar(&self.doc, clase);
         self.poner_juego(clase, nombre, &datos);
         self.guardar_juegos();
@@ -571,7 +578,14 @@ impl App {
     }
     pub fn renombrar_juego(&mut self, clase: &'static str) {
         let v = self.doc.s(clase).to_string();
-        self.pedir_nombre(clase, "Cambiar el nombre", v, move |a, n| a.ajuste(|d| d[clase] = n.into()));
+        self.pedir_nombre(clase, "Cambiar el nombre", v, move |a, n| {
+            let antes = a.doc.s(clase).to_string();
+            a.ajuste(|d| d[clase] = n.into());
+            // Que la copia guardada con el nombre de antes no aparezca como si fuera otro.
+            if antes != n && a.guardados[clase].as_object_mut().is_some_and(|m| m.remove(&antes).is_some()) {
+                a.guardar_juegos();
+            }
+        });
     }
     pub fn borrar_juego(&mut self, clase: &'static str) {
         let n = self.doc.s(clase).to_string();
@@ -589,12 +603,12 @@ impl App {
     pub fn exportar_juego(&mut self, clase: &'static str) {
         let nombre = self.doc.s(clase).to_string();
         let archivo = format!("{}.nora", nombre.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "-"));
-        self.pedir("elegir", json!({ "ventana": crate::ventana::manija(), "modo": "guardar", "nombre": archivo, "filtros": [["Nora's Broadcaster", ["nora"]]] }), move |a, r| {
-            let Some(ruta) = r.ok().and_then(|r| r[0].as_str().map(String::from)) else { return };
+        self.pedir_ya("elegir", json!({ "ventana": crate::ventana::manija(), "modo": "guardar", "nombre": archivo, "filtros": [["Nora's Broadcaster", ["nora"]]] }), move |a, r| {
+            let Some(ruta) = a.ruta_elegida(r) else { return };
             let mut x = json!({ "nora": clase, "nombre": nombre });
             encima(&mut x, tomar(&a.doc, clase));
             // Las claves no están en el documento: el archivo se puede compartir sin miedo.
-            a.pedir("escribir_archivo", json!({ "ruta": ruta, "texto": serde_json::to_string_pretty(&x).unwrap() }), |a, r| match r {
+            a.pedir_ya("escribir_archivo", json!({ "ruta": ruta, "texto": serde_json::to_string_pretty(&x).unwrap() }), |a, r| match r {
                 Ok(_) => a.avisar("Guardado sin tus claves de transmisión.", false),
                 Err(e) => a.avisar(e, true),
             });
@@ -604,8 +618,8 @@ impl App {
         if !self.libre_juego() {
             return;
         }
-        self.pedir("elegir", json!({ "ventana": crate::ventana::manija(), "modo": "abrir", "filtros": [["Nora's Broadcaster", ["nora", "json"]]] }), |a, r| {
-            let Some(ruta) = r.ok().and_then(|r| r[0].as_str().map(String::from)) else { return };
+        self.pedir_ya("elegir", json!({ "ventana": crate::ventana::manija(), "modo": "abrir", "filtros": [["Nora's Broadcaster", ["nora", "json"]]] }), |a, r| {
+            let Some(ruta) = a.ruta_elegida(r) else { return };
             a.leer_json(ruta, |a, ruta, x| {
                 let archivo = ruta.rsplit(['/', '\\']).next().unwrap_or("").rsplit_once('.').map_or("", |n| n.0).to_string();
                 let base = if x.s("nombre").is_empty() { archivo } else { x.s("nombre").into() };
@@ -614,22 +628,42 @@ impl App {
                 if clases.iter().any(|c| partes(c).iter().any(|k| x[*k].is_null() && !matches!(*k, "fps_den" | "fps_tipo" | "repeticion"))) {
                     return a.avisar("Ese archivo no es de Nora’s Broadcaster.", true);
                 }
-                clases.iter().for_each(|c| a.sumar_juego(c, &base, &x));
+                // Si trae las dos partes basta un aviso, el de la colección.
+                let nombres: Vec<_> = clases.iter().map(|c| a.sumar_juego(c, &base, &x)).collect();
+                a.avisar_importado(clases[0], nombres.into_iter().next().flatten());
             });
         });
     }
+    /// El archivo que se eligió. Si el diálogo falló lo dice; si se canceló, no hay nada que decir.
+    fn ruta_elegida(&mut self, r: Result<Value, String>) -> Option<String> {
+        match r {
+            Ok(l) => l[0].as_str().map(String::from),
+            Err(e) => {
+                self.avisar(e, true);
+                None
+            }
+        }
+    }
     fn leer_json(&mut self, ruta: String, f: impl FnOnce(&mut App, String, Value) + 'static) {
-        self.pedir("leer_archivo", json!({ "ruta": ruta }), move |a, r| match r.map(|x| serde_json::from_str(x.as_str().unwrap_or(""))) {
+        self.pedir_ya("leer_archivo", json!({ "ruta": ruta }), move |a, r| match r.map(|x| serde_json::from_str(x.as_str().unwrap_or(""))) {
             Ok(Ok(x)) => f(a, ruta, x),
             Ok(Err(_)) => a.avisar("Ese archivo está dañado.", true),
             Err(e) => a.avisar(e, true),
         });
     }
-    fn sumar_juego(&mut self, clase: &str, base: &str, datos: &Value) {
+    /// Lo guarda y lo pone en uso. Devuelve con qué nombre quedó, si se pudo usar.
+    fn sumar_juego(&mut self, clase: &str, base: &str, datos: &Value) -> Option<String> {
         let n = libre(base, &self.nombres_juego(clase));
         self.guardados[clase][&n] = tomar(datos, clase);
+        // Primero queda guardado; después se pone en uso.
+        self.guardar_juegos();
         self.usar_juego(clase, &n);
-        self.avisar("Listo.", false);
+        (self.doc[clase] == n).then_some(n)
+    }
+    fn avisar_importado(&mut self, clase: &str, n: Option<String>) {
+        if let Some(n) = n {
+            self.avisar(tf(if clase == "perfil" { "Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino." } else { "Colección «{0}» importada y en uso." }, &[&n]), false);
+        }
     }
     /// Trae las escenas de OBS. Lo que no exista aquí se avisa.
     pub fn traer_obs(&mut self, nombre: String, ruta: String) {
@@ -640,7 +674,8 @@ impl App {
             let tipos = |k: &str| a.tipos.l(k).iter().map(|x| x.s("tipo")).collect::<Vec<_>>();
             match crate::obs::desde_obs(&x, &tipos("fuentes"), &tipos("filtros"), a.doc.l("lienzos"), &a.doc["transicion"]) {
                 Ok((d, faltan)) => {
-                    a.sumar_juego("coleccion", &nombre, &d);
+                    let n = a.sumar_juego("coleccion", &nombre, &d);
+                    a.avisar_importado("coleccion", n);
                     a.acomodar();
                     if !faltan.is_empty() {
                         a.avisar(tf("Esto de OBS no se pudo traer: {0}", &[&faltan.join(", ")]), true);

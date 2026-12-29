@@ -262,7 +262,6 @@
 "Lienzos": "Canevas",
 "Lienzos que se graban": "Canevas enregistrés",
 "Limpiar la lista": "Vider la liste",
-"Listo.": "C'est fait.",
 "Llenar la pantalla": "Remplir l'écran",
 "Llenar y recortar lo que sobra": "Remplir et couper ce qui dépasse",
 "Lo estás escuchando": "Tu l'écoutes",
@@ -1172,5 +1171,7 @@
 "Todavía no llega ninguna donación de verdad.": "Aucun vrai don n'est encore arrivé.",
 "Cuánto vale cada una": "Combien vaut chacun",
 "Aspecto": "Apparence",
-"Volver a {0}": "Revenir à {0}"
+"Volver a {0}": "Revenir à {0}",
+"Perfil «{0}» importado y en uso. No trae escenas ni claves de transmisión: las claves se ponen otra vez en cada destino.": "Profil « {0} » importé et utilisé. Il ne contient ni scènes ni clés de stream : saisis à nouveau les clés dans chaque destination.",
+"Colección «{0}» importada y en uso.": "Collection « {0} » importée et utilisée."
 }
