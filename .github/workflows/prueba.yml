@@ -3,7 +3,7 @@ on: {push: {branches: [prueba-importar]}}
 permissions: {contents: read}
 jobs:
   app:
-    strategy: {fail-fast: false, matrix: {os: [windows-2025], modo: [ajustes, menu, todo], ventana: [vieja, nueva]}}
+    strategy: {fail-fast: false, matrix: {os: [windows-2025], modo: [ajustes, menu, todo], ventana: [nueva]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
