@@ -26,6 +26,21 @@ jobs:
         run: npm test
       - name: Frontend production build
         run: npm run build
+      - name: Prepare CI-only resource placeholders (media engines not tested)
+        shell: pwsh
+        run: |
+          $paths = @('motor-windows', 'voz-windows', 'ventana-windows')
+          foreach ($name in $paths) {
+            $dir = Join-Path 'src-tauri/bin' $name
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Set-Content -LiteralPath (Join-Path $dir '.ci-placeholder') -Value 'CI test placeholder; not a distributable runtime.'
+          }
+      - name: Prepare CI-only resource placeholders (media engines not tested)
+        run: |
+          for name in motor-linux voz-linux ventana-linux; do
+            mkdir -p "src-tauri/bin/$name"
+            printf '%s\\n' 'CI test placeholder; not a distributable runtime.' > "src-tauri/bin/$name/.ci-placeholder"
+          done
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test --locked
