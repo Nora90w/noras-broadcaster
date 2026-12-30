@@ -1,0 +1,70 @@
+name: NORA Broadcaster 1.0.8 cloud validation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout public source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Nora90w/noras-broadcaster
+          ref: main
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        working-directory: source
+        run: npm ci
+      - name: JavaScript tests
+        working-directory: source
+        run: npm test
+      - name: Frontend production build
+        working-directory: source
+        run: npm run build
+      - name: Rust tests
+        working-directory: source/src-tauri
+        run: cargo test --locked
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout public source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Nora90w/noras-broadcaster
+          ref: main
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+      - name: Install frontend dependencies
+        working-directory: source
+        run: npm ci
+      - name: JavaScript tests
+        working-directory: source
+        run: npm test
+      - name: Frontend production build
+        working-directory: source
+        run: npm run build
+      - name: Rust tests
+        working-directory: source/src-tauri
+        run: cargo test --locked
