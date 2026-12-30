@@ -58,7 +58,7 @@ Necesitas Node 22, Rust y las dependencias de Tauri 2.
 
 1. Motor
    - Hacen falta las bibliotecas de FFmpeg 8.1 y sus cabeceras (`FF_SRC`, el código de FFmpeg 8.1).
-   - Windows, desde Linux con mingw: `sh nucleo/windows.sh <carpeta con las DLL de FFmpeg> /tmp/nw` y `sh nucleo/juntar-windows.sh <la misma carpeta> /tmp/nw/listo/nora-nucleo.exe src-tauri/bin/motor-windows`. Las DLL son las de [obs-deps](https://github.com/obsproject/obs-deps); `ffmpeg.exe` es el de la versión «shared» de FFmpeg 8.1.
+   - Windows (MSYS2 MINGW64): instala `mingw-w64-x86_64-gcc`, `mingw-w64-x86_64-binutils` y `mingw-w64-x86_64-curl`. Con FFmpeg 8.1 shared (carpetas `include` y `bin`): `FF_SRC=<FFmpeg/include> sh nucleo/windows.sh <FFmpeg/bin> <carpeta de compilación>` y después `sh nucleo/juntar-windows.sh <FFmpeg/bin> <carpeta de compilación>/listo/nora-nucleo.exe src-tauri/bin/motor-windows <MSYS2/mingw64/bin>`. El cuarto argumento aporta `libcurl-4.dll` y sus dependencias; se empaqueta como `libcurl.dll`.
    - Linux: `FF_LIB=<bibliotecas de FFmpeg> sh nucleo/linux.sh /tmp/nl` y `sh nucleo/juntar-linux.sh <carpeta con bin/ffmpeg y lib/> /tmp/nl/nora-nucleo src-tauri/bin/motor-linux`.
    - Voces: `sh voz/compilar.sh`.
 2. App

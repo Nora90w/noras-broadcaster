@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { COMPACTAS, agregados, compacta, idiomaDe, otroAlfabeto, plan } from '../src/nucleo/idiomas.js'
 test('reconoce el alfabeto del mensaje', () => {
   const casos = { 'Hola, ¿cómo estás?': null, 'Ahmed dice: مرحبا كيف حالك': 'ar', 'سلام، چطوری؟': 'fa', 'ہیلو، آپ کیسے ہیں؟ بڑے': 'ur', 'Иван dice: привет, как дела': 'ru', 'Привіт, як її справи': 'uk', '你好，今天怎么样': 'zh', '今日はとても楽しい': 'ja', '안녕하세요': 'ko', 'नमस्ते': 'hi', 'שלום': 'he', '12345 !!': null, 'gran directo de hoy, saludos я': null }
@@ -50,8 +51,11 @@ test('un mensaje en español no se lee en otro idioma, y los de otros idiomas se
     assert.deepEqual(l.filter((t) => idiomaDe(t, id) !== id), [], `${id} con la voz en ese idioma`)
   }
 })
-test('cada voz compacta existe en los datos incluidos', { skip: !existsSync('src-tauri/bin/voz-linux') }, () => {
-  const { stdout } = spawnSync('./espeak-ng', ['--path=.', '--voices'], { cwd: 'src-tauri/bin/voz-linux', encoding: 'utf8' })
+const carpetaVoz = process.platform === 'win32' ? 'src-tauri/bin/voz-windows' : 'src-tauri/bin/voz-linux'
+const ejecutableVoz = process.platform === 'win32' ? 'espeak-ng.exe' : 'espeak-ng'
+test('cada voz compacta existe en los datos incluidos', { skip: !existsSync(carpetaVoz) }, () => {
+  const { stdout, status, error } = spawnSync(resolve(carpetaVoz, ejecutableVoz), ['--path=.', '--voices'], { cwd: carpetaVoz, encoding: 'utf8' })
+  assert.equal(status, 0, error?.message)
   const hay = new Set(stdout.split('\n').map((l) => l.trim().split(/\s+/)[1])); assert.deepEqual(COMPACTAS.filter((c) => !hay.has(c)), [])
   for (const v of JSON.parse(readFileSync('src-tauri/src/voces.json', 'utf8'))) assert.ok(hay.has(compacta(v.idioma.split('-')[0])), v.idioma)
 })

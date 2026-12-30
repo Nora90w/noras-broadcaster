@@ -8,3 +8,5 @@ src-tauri/licencias/MANUAL-*.html
 __pycache__/
 ventana/target
 src-tauri/cerebro
+
+nucleo/build-windows/

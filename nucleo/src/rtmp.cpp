@@ -329,22 +329,30 @@ bool Rtmp::open(const std::string &address, const std::string &key, const std::s
 	if (host.find(':', host.rfind(']') == host.npos ? 0 : host.rfind(']')) == host.npos)
 		host += tls ? ":443" : ":1935";
 
-	curl = c().curl_easy_init();
-	auto set = c().curl_easy_setopt;
-	set(curl, CURLOPT_URL, ((tls ? "https://" : "http://") + host).c_str());
-	set(curl, CURLOPT_CONNECT_ONLY, 1L);
-	set(curl, CURLOPT_NOSIGNAL, 1L);
-	set(curl, CURLOPT_PROXY, "");
-	set(curl, CURLOPT_SSL_ENABLE_ALPN, 0L);
-	set(curl, CURLOPT_CONNECTTIMEOUT, long(PATIENCE));
-	set(curl, CURLOPT_NOPROGRESS, 0L);
-	set(curl, CURLOPT_XFERINFODATA, &stop);
-	set(curl, CURLOPT_XFERINFOFUNCTION, +[](void *p, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return *static_cast<const std::atomic<bool> *>(p); });
-	if (CURLcode r = c().curl_easy_perform(curl); r != CURLE_OK)
-		return fail(Fault::connect, c().curl_easy_strerror(r));
-	curl_socket_t s = CURL_SOCKET_BAD;
-	c().curl_easy_getinfo(curl, CURLINFO_ACTIVESOCKET, &s);
-	sock = intptr_t(s);
+    // Evita llamar a libcurl con un handle nulo y no ignora opciones rechazadas.
+    if (!c().ok)
+        return fail(Fault::connect, "No se pudo cargar o inicializar libcurl.");
+    curl = c().curl_easy_init();
+    if (!curl)
+        return fail(Fault::connect, "libcurl no pudo crear la conexión.");
+    auto set = c().curl_easy_setopt;
+    auto option = [&](CURLoption name, auto value) {
+        CURLcode r = set(curl, name, value);
+        if (r == CURLE_OK)
+            return true;
+        return fail(Fault::connect, "libcurl rechazó la opción " + std::to_string(static_cast<int>(name)) + ": " + c().curl_easy_strerror(r));
+    };
+    std::string connect_url = (tls ? "https://" : "http://") + host;
+    if (!option(CURLOPT_URL, connect_url.c_str()) || !option(CURLOPT_CONNECT_ONLY, 1L) || !option(CURLOPT_NOSIGNAL, 1L) || !option(CURLOPT_PROXY, "") || !option(CURLOPT_SSL_ENABLE_ALPN, 0L) || !option(CURLOPT_CONNECTTIMEOUT, long(PATIENCE)) || !option(CURLOPT_NOPROGRESS, 0L) || !option(CURLOPT_XFERINFODATA, &stop) || !option(CURLOPT_XFERINFOFUNCTION, +[](void *p, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return *static_cast<const std::atomic<bool> *>(p); }))
+        return false;
+    if (CURLcode r = c().curl_easy_perform(curl); r != CURLE_OK)
+        return fail(Fault::connect, "libcurl no pudo abrir la conexión (" + std::to_string(static_cast<int>(r)) + "): " + c().curl_easy_strerror(r));
+    curl_socket_t s = CURL_SOCKET_BAD;
+    if (CURLcode r = c().curl_easy_getinfo(curl, CURLINFO_ACTIVESOCKET, &s); r != CURLE_OK)
+        return fail(Fault::connect, "libcurl no pudo obtener el socket (" + std::to_string(static_cast<int>(r)) + "): " + c().curl_easy_strerror(r));
+    if (s == CURL_SOCKET_BAD)
+        return fail(Fault::connect, "libcurl no entregó un socket de red válido.");
+    sock = intptr_t(s);
 
 	Bytes hello(1537);
 	hello[0] = 3;
