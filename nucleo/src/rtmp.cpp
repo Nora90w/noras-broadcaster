@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstring>
 #include <curl/curl.h>
+#include <filesystem>
 #include <random>
 #include "biblioteca.h"
 #ifdef _WIN32
@@ -345,6 +346,25 @@ bool Rtmp::open(const std::string &address, const std::string &key, const std::s
     std::string connect_url = (tls ? "https://" : "http://") + host;
     if (!option(CURLOPT_URL, connect_url.c_str()) || !option(CURLOPT_CONNECT_ONLY, 1L) || !option(CURLOPT_NOSIGNAL, 1L) || !option(CURLOPT_PROXY, "") || !option(CURLOPT_SSL_ENABLE_ALPN, 0L) || !option(CURLOPT_CONNECTTIMEOUT, long(PATIENCE)) || !option(CURLOPT_NOPROGRESS, 0L) || !option(CURLOPT_XFERINFODATA, &stop) || !option(CURLOPT_XFERINFOFUNCTION, +[](void *p, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return *static_cast<const std::atomic<bool> *>(p); }))
         return false;
+    // La libcurl de MinGW busca su certificado CA en una ruta de MSYS2 que no existe en
+    // Windows normales (error 77). El almacén de Windows lo tiene cualquier equipo, y el
+    // cacert.pem junto al motor cubre los Windows que lo tengan vacío o capado.
+    if (!option(CURLOPT_SSL_OPTIONS, long(CURLSSLOPT_NATIVE_CA)))
+        return false;
+#ifdef _WIN32
+    wchar_t self[MAX_PATH] = L"";
+    std::string ca;
+    if (GetModuleFileNameW(nullptr, self, MAX_PATH)) {
+        std::error_code ec;
+        std::filesystem::path pem = std::filesystem::path(self).parent_path() / L"cacert.pem";
+        if (std::filesystem::exists(pem, ec)) {
+            auto u8 = pem.u8string();
+            ca.assign(u8.begin(), u8.end());
+            if (!option(CURLOPT_CAINFO, ca.c_str()))
+                return false;
+        }
+    }
+#endif
     if (CURLcode r = c().curl_easy_perform(curl); r != CURLE_OK)
         return fail(Fault::connect, "libcurl no pudo abrir la conexión (" + std::to_string(static_cast<int>(r)) + "): " + c().curl_easy_strerror(r));
     curl_socket_t s = CURL_SOCKET_BAD;

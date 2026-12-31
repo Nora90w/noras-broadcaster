@@ -47,7 +47,7 @@ SetOverwrite ifdiff
   !insertmacro NORA_QUITAR "srt.dll"
   !insertmacro NORA_QUITAR "librist.dll"
   !insertmacro NORA_QUITAR "zlib.dll"
-  !insertmacro NORA_QUITAR "cacert.pem"
+  ; cacert.pem NO se quita: desde 1.0.10 el motor lo usa de nuevo para verificar el TLS de RTMPS (Kick, TikTok, YouTube).
   Delete "$INSTDIR\licencias\OBS-GPL-2.0.txt"
   Delete "$INSTDIR\licencias\jansson.txt"
   !insertmacro NORA_ESPERAR "nora-ventana.exe"
