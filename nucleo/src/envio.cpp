@@ -8,8 +8,8 @@ extern "C" {
 
 /// Segundos de ventaja para conectar antes de que toque salir.
 static constexpr uint64_t LEAD = 5;
-/// Con más atraso que esto se saltan cuadros hasta el próximo clave; con mucho más, también el sonido.
-static constexpr uint64_t LATE = SEC * 4, LOST = SEC * 10;
+/// Si la cola se atrasa más de dos segundos, se recupera desde un cuadro clave reciente.
+static constexpr uint64_t LATE = SEC * 2;
 
 static std::mutex queues_lock;
 static std::map<std::pair<Encoder *, Encoder *>, std::weak_ptr<Queue>> queues;
@@ -336,7 +336,9 @@ private:
 			even = even || late < SEC / 4 || now - begun > 8 * SEC;
 			if (adapts && even)
 				video->sending(this, due);
-			if (late > LOST && sent) {
+			// Evita que una congestión deje la emisión varios segundos detrás.
+			// Se descartan paquetes antiguos de audio/vídeo hasta el siguiente cuadro clave reciente.
+			if (late > LATE && sent) {
 				dropped += queue->seek(reader, now - delay);
 				skipping = false;
 				continue;
