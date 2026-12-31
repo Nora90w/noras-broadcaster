@@ -42,6 +42,12 @@ SetOverwrite ifdiff
   !insertmacro NORA_QUITAR "obs-nvenc-test.exe"
   !insertmacro NORA_QUITAR "obs-amf-test.exe"
   !insertmacro NORA_QUITAR "obs-qsv-test.exe"
+  ; Hasta la 1.0.7 el motor usaba FFmpeg MSVC con estas DLL dinamicas; desde 1.0.8 van enlazadas estaticamente y ya no se importan.
+  !insertmacro NORA_QUITAR "libx264-164.dll"
+  !insertmacro NORA_QUITAR "srt.dll"
+  !insertmacro NORA_QUITAR "librist.dll"
+  !insertmacro NORA_QUITAR "zlib.dll"
+  !insertmacro NORA_QUITAR "cacert.pem"
   Delete "$INSTDIR\licencias\OBS-GPL-2.0.txt"
   Delete "$INSTDIR\licencias\jansson.txt"
   !insertmacro NORA_ESPERAR "nora-ventana.exe"
