@@ -2,13 +2,56 @@ name: NORA Broadcaster 1.0.11 signed Windows build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/signed-build-1.0.11.yml
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
+  build-voice-runtime:
+    name: Build self-contained voice runtime
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout 1.0.11 candidate
+        uses: actions/checkout@v4
+        with:
+          ref: test/1.0.11-public-validation
+
+      - name: Install Linux and MinGW cross-compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake curl unzip tar gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix
+
+      - name: Build eSpeak NG and ONNX voice runtime for Windows
+        run: bash voz/compilar.sh "$RUNNER_TEMP/nora-voice"
+
+      - name: Verify voice runtime
+        run: |
+          test -f src-tauri/bin/voz-windows/nora-voz.exe
+          test -f src-tauri/bin/voz-windows/onnxruntime.dll
+          test -f src-tauri/bin/voz-windows/espeak-ng.exe
+          test -f src-tauri/bin/voz-windows/espeak-ng-data/phontab
+
+      - name: Upload Windows voice runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: nora-voice-runtime-windows-1.0.11
+          path: src-tauri/bin/voz-windows/
+          if-no-files-found: error
+          retention-days: 1
+
   signed-windows-build:
+    name: Build and sign Windows installer
+    needs: build-voice-runtime
     runs-on: windows-2022
+    timeout-minutes: 90
     steps:
       - name: Checkout 1.0.11 candidate
         uses: actions/checkout@v4
@@ -37,6 +80,19 @@ jobs:
         shell: pwsh
         run: choco install nsis --yes --no-progress
 
+      - name: Setup MSYS2 MinGW64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            base-devel
+            mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-curl
+            unzip
+
       - name: Install dependencies
         run: npm ci
 
@@ -46,17 +102,98 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Build separate window executable
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path ventana/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "ventana build failed" }
+          New-Item -ItemType Directory -Force -Path src-tauri/bin/ventana-windows | Out-Null
+          Copy-Item ventana/target/release/nora-ventana.exe src-tauri/bin/ventana-windows/nora-ventana.exe -Force
+
+      - name: Download Windows voice runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: nora-voice-runtime-windows-1.0.11
+          path: src-tauri/bin/voz-windows
+
+      - name: Build motor with pinned GPL FFmpeg and package runtime
+        shell: msys2 {0}
+        env:
+          NORA_BUILD_JOBS: 2
+        run: |
+          set -euo pipefail
+          export PATH="/mingw64/bin:/usr/bin:$PATH"
+          sed -i 's/\r$//' nucleo/windows.sh nucleo/juntar-windows.sh nucleo/cabeceras.sh
+          tmp="$(cygpath -u "$RUNNER_TEMP")/nora-motor"
+          mkdir -p "$tmp/ffmpeg"
+          ff_zip="ffmpeg-n8.1.4-54-gc9f829d653-win64-gpl-shared-8.1.zip"
+          ff_url="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-31-12-43/$ff_zip"
+          curl -fL --retry 3 --retry-delay 2 "$ff_url" -o "$tmp/$ff_zip"
+          echo "db6107430089b8c09ba0b1ea90a92e866d14b86b74e7b1065103f8c37545b3c6  $tmp/$ff_zip" | sha256sum -c -
+          unzip -q "$tmp/$ff_zip" -d "$tmp/ffmpeg"
+          ff_root="$(find "$tmp/ffmpeg" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$ff_root"
+          encoders="$("$ff_root/bin/ffmpeg.exe" -hide_banner -encoders 2>&1)"
+          printf '%s\n' "$encoders" | grep -q 'libx264'
+          export FF_SRC="$ff_root/include"
+          bash nucleo/windows.sh "$ff_root/bin" "$tmp/build"
+          bash nucleo/juntar-windows.sh "$ff_root/bin" "$tmp/build/listo/nora-nucleo.exe" src-tauri/bin/motor-windows /mingw64/bin
+          cp "$ff_root/LICENSE.txt" src-tauri/licencias/ffmpeg-gpl-3.0.txt
+
+      - name: Verify all bundled runtime components
+        shell: pwsh
+        run: |
+          $required = @(
+            "src-tauri/bin/ventana-windows/nora-ventana.exe",
+            "src-tauri/bin/motor-windows/bin/64bit/nora-nucleo.exe",
+            "src-tauri/bin/motor-windows/bin/64bit/ffmpeg.exe",
+            "src-tauri/bin/motor-windows/bin/64bit/cacert.pem",
+            "src-tauri/bin/voz-windows/nora-voz.exe",
+            "src-tauri/bin/voz-windows/onnxruntime.dll",
+            "src-tauri/bin/voz-windows/espeak-ng.exe",
+            "src-tauri/bin/voz-windows/espeak-ng-data/phontab"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) { throw "Missing runtime component: $path" }
+          }
+          $encoders = (& src-tauri/bin/motor-windows/bin/64bit/ffmpeg.exe -hide_banner -encoders 2>&1 | Out-String)
+          if ($encoders -notmatch "libx264") { throw "The bundled FFmpeg does not expose libx264" }
+
       - name: Build signed NSIS installer and updater artifacts
         run: npm run installer
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
-      - name: Upload signed build for review (not a public release)
+      - name: Generate updater latest.json for the v1.0.11 release
+        shell: pwsh
+        run: |
+          $bundle = "src-tauri/target/release/bundle/nsis"
+          $installer = Get-ChildItem $bundle -File -Filter "*setup.exe" | Select-Object -First 1
+          if (!$installer) { throw "NSIS installer was not generated" }
+          $signaturePath = "$($installer.FullName).sig"
+          if (!(Test-Path $signaturePath)) { throw "Updater signature is missing: $signaturePath" }
+          $signature = (Get-Content $signaturePath -Raw).Trim()
+          if (!$signature) { throw "Updater signature is empty" }
+          $assetName = [Uri]::EscapeDataString($installer.Name)
+          $metadata = [ordered]@{
+            version = "1.0.11"
+            notes = "Nora's Broadcaster 1.0.11: runtime Windows integrado, x264 por CPU, detección de codificadores y correcciones de RTMPS."
+            pub_date = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $signature
+                url = "https://github.com/Nora90w/noras-broadcaster/releases/download/v1.0.11/$assetName"
+              }
+            }
+          }
+          $metadata | ConvertTo-Json -Depth 6 | Set-Content -Path "$bundle/latest.json" -Encoding utf8
+          Get-Content "$bundle/latest.json" -Raw | ConvertFrom-Json | Out-Null
+
+      - name: Upload signed build and updater metadata for review (not a public release)
         uses: actions/upload-artifact@v4
         with:
           name: noras-broadcaster-1.0.11-signed-review
-          path: |
-            src-tauri/target/release/bundle/nsis/*
+          path: src-tauri/target/release/bundle/nsis/*
           if-no-files-found: error
           retention-days: 14
