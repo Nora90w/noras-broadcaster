@@ -4,14 +4,16 @@ La app (interfaz, nora-nucleo, nora-ventana y nora-voz) es software libre con li
 Es gratis: no tiene pagos, anuncios ni versión de prueba.
 
 Incluye, sin modificar salvo donde se indica:
-- FFmpeg 8.1 (GPL-2.0 o posterior; los componentes "version3", GPL-3.0). https://ffmpeg.org
-  Windows: bibliotecas de obs-deps, https://github.com/obsproject/obs-deps, y ffmpeg.exe de https://github.com/BtbN/FFmpeg-Builds
-  Linux: https://github.com/BtbN/FFmpeg-Builds
+- FFmpeg 8.1.4-54-gc9f829d653 (GPL-3.0, compilación shared de BtbN, release autobuild-2026-12-31-12-43). Incluye FFmpeg y sus bibliotecas compartidas; x264 está habilitado para codificación por CPU. https://ffmpeg.org
+  Windows: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-31-12-43
+  Fuentes de FFmpeg: https://github.com/FFmpeg/FFmpeg. Fuentes y scripts de compilación: https://github.com/FFmpeg-Builds/FFmpeg-Builds
+  Licencia GPL-3.0: GPL-3.0.txt.
 - x264 (GPL-2.0 o posterior). https://code.videolan.org/videolan/x264
 - Mbed TLS 3 (Apache-2.0 o GPL-2.0 o posterior). https://github.com/Mbed-TLS/mbedtls
 - eSpeak NG 1.52.0, la voz compacta del bot (GPL-3.0 o posterior), con sonic (Apache-2.0). https://github.com/espeak-ng/espeak-ng/tree/1.52.0
-  Compilado con voz/compilar.sh, sin los diccionarios ampliados del ruso.
+  Compilado con voz/compilar.sh, que construye los binarios Linux/Windows y comparte los datos de eSpeak NG 1.52.0; sin los diccionarios ampliados del ruso.
 - librist (BSD-2), SRT (MPL-2.0), libcurl (curl), zlib (zlib).
+- cacert.pem: bundle de certificados raíz de Mozilla, distribuido por curl.se (actualizado el 2026-12-03). https://curl.se/ca/cacert.pem
 - Dentro de nora-nucleo, el motor propio: RNNoise (BSD-3), https://github.com/xiph/rnnoise; SpeexDSP (BSD-3); libvpl de Intel (MIT),
   https://github.com/intel/libvpl; nvEncodeAPI.h de NVIDIA (MIT); y JSON for Modern C++ (MIT), https://github.com/nlohmann/json
 - Para reconocer el idioma de los mensajes, una parte de las tablas de tinyld (MIT). https://github.com/komodojp/tinyld

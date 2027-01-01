@@ -1,0 +1,39 @@
+name: NORA Broadcaster 1.0.11 public candidate validation
+
+on:
+  push:
+    branches: [test/1.0.11-public-validation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout public candidate
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Install Playwright
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install chromium
+      - name: JavaScript tests
+        run: npm test
+      - name: Frontend production build
+        run: npm run build
+      - name: Rust tests
+        working-directory: src-tauri
+        env:
+          TAURI_CONFIG: '{"bundle":{"resources":null}}'
+        run: cargo test --locked
