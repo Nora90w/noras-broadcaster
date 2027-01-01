@@ -1,0 +1,56 @@
+name: Repair Nora Broadcaster 1.0.11 updater assets
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/repair-1.0.11-assets.yml
+
+permissions:
+  contents: write
+
+jobs:
+  repair-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the signed 1.0.11 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: noras-broadcaster-1.0.11-signed-review
+          run-id: 53160554034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-assets
+
+      - name: Normalize installer filename and updater URL
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "release-assets/Nora's Broadcaster_1.0.11_x64-setup.exe" release-assets/NorasBroadcaster-1.0.11-Windows.exe
+          cp "release-assets/Nora's Broadcaster_1.0.11_x64-setup.exe.sig" release-assets/NorasBroadcaster-1.0.11-Windows.exe.sig
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("release-assets/latest.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          platform = data["platforms"]["windows-x86_64"]
+          platform["url"] = "https://github.com/Nora90w/noras-broadcaster/releases/download/v1.0.11/NorasBroadcaster-1.0.11-Windows.exe"
+          p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          sig = Path("release-assets/NorasBroadcaster-1.0.11-Windows.exe.sig").read_text(encoding="utf-8").strip()
+          assert sig == platform["signature"], "Signature asset differs from latest.json signature"
+          assert data["version"] == "1.0.11"
+          PY
+          test -s release-assets/NorasBroadcaster-1.0.11-Windows.exe
+          test -s release-assets/NorasBroadcaster-1.0.11-Windows.exe.sig
+
+      - name: Replace release assets with stable filenames
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload v1.0.11 \
+            --repo Nora90w/noras-broadcaster \
+            --clobber \
+            release-assets/NorasBroadcaster-1.0.11-Windows.exe \
+            release-assets/NorasBroadcaster-1.0.11-Windows.exe.sig \
+            release-assets/latest.json
