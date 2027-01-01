@@ -1,0 +1,62 @@
+name: NORA Broadcaster 1.0.11 signed Windows build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed-windows-build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout 1.0.11 candidate
+        uses: actions/checkout@v4
+        with:
+          ref: test/1.0.11-public-validation
+
+      - name: Verify version
+        shell: pwsh
+        run: |
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.version -ne "1.0.11") {
+            throw "Expected Nora's Broadcaster 1.0.11; found $($config.version)"
+          }
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run JavaScript tests
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build signed NSIS installer and updater artifacts
+        run: npm run installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Upload signed build for review (not a public release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: noras-broadcaster-1.0.11-signed-review
+          path: |
+            src-tauri/target/release/bundle/nsis/*
+          if-no-files-found: error
+          retention-days: 14
