@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - test/1.0.11-public-validation
     paths:
       - .github/workflows/signed-build-1.0.11.yml
   pull_request:
