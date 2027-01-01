@@ -139,7 +139,7 @@ int main(int argc, char **argv)
 		event("fallo", {{"texto", "La ruta temporal del motor no es válida."}});
 		return 2;
 	}
-	Str path(static_cast<size_t>(bytes), '\\0');
+	Str path(static_cast<size_t>(bytes), '\0');
 	if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide_argv[2], -1, path.data(), bytes, nullptr, nullptr)) {
 		LocalFree(wide_argv);
 		event("fallo", {{"texto", "No pude convertir la ruta temporal del motor."}});
