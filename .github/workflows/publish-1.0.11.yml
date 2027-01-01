@@ -1,0 +1,48 @@
+name: Publish Nora's Broadcaster 1.0.11
+on:
+  push:
+    branches:
+      - test/1.0.11-public-validation
+    paths:
+      - .github/workflows/publish-1.0.11.yml
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the already signed 1.0.11 build
+        uses: actions/download-artifact@v4
+        with:
+          name: noras-broadcaster-1.0.11-signed-review
+          run-id: 53160554034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-assets
+
+      - name: Verify release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "release-assets/Nora's Broadcaster_1.0.11_x64-setup.exe"
+          test -s "release-assets/Nora's Broadcaster_1.0.11_x64-setup.exe.sig"
+          test -s "release-assets/latest.json"
+          grep -q '"version": "1.0.11"' release-assets/latest.json
+          echo "Installer, signature and updater metadata are present."
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v1.0.11 \
+            --repo Nora90w/noras-broadcaster \
+            --target test/1.0.11-public-validation \
+            --title "Nora's Broadcaster 1.0.11" \
+            --notes "Nora's Broadcaster 1.0.11. Instalador Windows x64 firmado y actualización integrada. Incluye runtime de voz Windows, x264 por CPU, detección de codificadores y correcciones RTMPS." \
+            "release-assets/Nora's Broadcaster_1.0.11_x64-setup.exe" \
+            "release-assets/Nora's Broadcaster_1.0.11_x64-setup.exe.sig" \
+            "release-assets/latest.json"
