@@ -115,6 +115,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="/mingw64/bin:/usr/bin:$PATH"
+          sed -i 's/\r$//' nucleo/windows.sh nucleo/juntar-windows.sh nucleo/cabeceras.sh
           tmp="$(cygpath -u "$RUNNER_TEMP")/nora-motor"
           mkdir -p "$tmp/ffmpeg"
           ff_zip="ffmpeg-n8.1.4-54-gc9f829d653-win64-gpl-shared-8.1.zip"
@@ -160,7 +161,7 @@ jobs:
         shell: pwsh
         run: |
           $bundle = "src-tauri/target/release/bundle/nsis"
-          $installer = Get-ChildItem $bundle -File -Filter "*.exe" | Select-Object -First 1
+          $installer = Get-ChildItem $bundle -File -Filter "*setup.exe" | Select-Object -First 1
           if (!$installer) { throw "NSIS installer was not generated" }
           $signaturePath = "$($installer.FullName).sig"
           if (!(Test-Path $signaturePath)) { throw "Updater signature is missing: $signaturePath" }
