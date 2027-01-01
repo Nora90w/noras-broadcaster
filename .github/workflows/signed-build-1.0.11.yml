@@ -2,6 +2,11 @@ name: NORA Broadcaster 1.0.11 signed Windows build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/signed-build-1.0.11.yml
 
 permissions:
   contents: read
