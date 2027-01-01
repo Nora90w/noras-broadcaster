@@ -1,0 +1,19 @@
+name: Hold Nora Broadcaster 1.0.11 as prerelease while Lenovo startup is fixed
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/hold-1.0.11-prerelease.yml
+
+permissions:
+  contents: write
+
+jobs:
+  hold-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep 1.0.11 out of the stable updater channel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit v1.0.11 --repo Nora90w/noras-broadcaster --prerelease
