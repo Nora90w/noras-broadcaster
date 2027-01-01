@@ -159,6 +159,32 @@ jobs:
           $encoders = (& src-tauri/bin/motor-windows/bin/64bit/ffmpeg.exe -hide_banner -encoders 2>&1 | Out-String)
           if ($encoders -notmatch "libx264") { throw "The bundled FFmpeg does not expose libx264" }
 
+      - name: Normalize updater signing key format
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          $key = $env:TAURI_SIGNING_PRIVATE_KEY
+          if ([string]::IsNullOrWhiteSpace($key)) { throw "Updater signing key is empty" }
+          $key = $key.Trim()
+          if ($key -notmatch '(?m)^untrusted comment:') {
+            try {
+              $decoded = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($key))
+            } catch {
+              throw "Updater signing key is neither a raw minisign key nor valid base64"
+            }
+            if ($decoded -notmatch '(?m)^untrusted comment:') {
+              throw "Decoded updater signing key does not contain a minisign comment"
+            }
+            $key = $decoded.TrimEnd()
+          }
+          if (($key -split "`n").Count -lt 2) { throw "Updater signing key payload is incomplete" }
+          $delimiter = "NORA_SIGNING_KEY_" + [Guid]::NewGuid().ToString("N")
+          Add-Content -Path $env:GITHUB_ENV -Value "TAURI_SIGNING_PRIVATE_KEY<<$delimiter"
+          Add-Content -Path $env:GITHUB_ENV -Value $key
+          Add-Content -Path $env:GITHUB_ENV -Value $delimiter
+          Write-Host "Updater signing key format normalized; key material not displayed."
+
       - name: Build signed NSIS installer and updater artifacts
         run: npm run installer
         env:
