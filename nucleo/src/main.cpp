@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <windows.h>
+#include <shellapi.h>
 #include <timeapi.h>
 #else
 #include "x11.h"
@@ -120,7 +121,36 @@ static void pulse()
 int main(int argc, char **argv)
 {
 	open_wire();
+#ifdef _WIN32
+	static_cast<void>(argc);
+	static_cast<void>(argv);
+	// El CRT entrega argv en la página ANSI de Windows. La ruta de AppData puede tener tildes:
+	// léela de la línea de comandos UTF-16 y conviértela a UTF-8 antes de construir filesystem::path.
+	int wide_argc = 0;
+	LPWSTR *wide_argv = CommandLineToArgvW(GetCommandLineW(), &wide_argc);
+	if (!wide_argv || wide_argc <= 2) {
+		if (wide_argv) LocalFree(wide_argv);
+		event("fallo", {{"texto", "No pude leer la carpeta temporal del motor."}});
+		return 2;
+	}
+	int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide_argv[2], -1, nullptr, 0, nullptr, nullptr);
+	if (bytes <= 1) {
+		LocalFree(wide_argv);
+		event("fallo", {{"texto", "La ruta temporal del motor no es válida."}});
+		return 2;
+	}
+	Str path(static_cast<size_t>(bytes), '\\0');
+	if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide_argv[2], -1, path.data(), bytes, nullptr, nullptr)) {
+		LocalFree(wide_argv);
+		event("fallo", {{"texto", "No pude convertir la ruta temporal del motor."}});
+		return 2;
+	}
+	path.resize(static_cast<size_t>(bytes - 1));
+	temp_folder = path;
+	LocalFree(wide_argv);
+#else
 	temp_folder = argc > 2 ? argv[2] : ".";
+#endif
 	std::error_code e;
 	std::filesystem::create_directories(std::filesystem::path(std::u8string(temp_folder.begin(), temp_folder.end())), e);
 #ifdef _WIN32
